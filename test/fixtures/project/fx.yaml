@@ -1,0 +1,17 @@
+project:
+  name: Fixture Game
+  fps: 60
+  interpolation: true
+fx:
+  version: '3.0.0'
+  features:
+    tests: true
+    run: true
+  security:
+    network: false
+    filesystem: false
+    extensions: sandboxed
+  lint:
+    extends: recommended
+vendor:
+  fixtureTools: ./extensions/fixture-tools.js

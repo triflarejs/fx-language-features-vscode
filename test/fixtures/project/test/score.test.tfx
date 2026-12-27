@@ -1,0 +1,11 @@
+test "score works" {
+    start();
+    step(2);
+    expect state.variable("score") == 1;
+}
+
+test "score works extra" {
+    start();
+    step(2);
+    expect state.variable("score") == 1;
+}
