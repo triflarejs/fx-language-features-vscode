@@ -189,7 +189,12 @@ export class ProjectService implements vscode.Disposable {
       vscode.workspace.onDidCloseTextDocument((document) => {
         void this.handleDocumentClosed(document);
       }),
-      vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      vscode.workspace.onDidChangeWorkspaceFolders((event) => {
+        for (const removed of event.removed) {
+          for (const project of [...this.projects.values()]) {
+            if (this.projectOwnedByFolder(project, removed.uri)) this.removeProject(project);
+          }
+        }
         this.resetWatchers();
       }),
     );
@@ -240,9 +245,13 @@ export class ProjectService implements vscode.Disposable {
         return project;
       }
     }
-    const folders = vscode.workspace.workspaceFolders ?? [];
+    const folders = (vscode.workspace.workspaceFolders ?? [])
+      .filter((folder) => {
+        if (folder.uri.scheme !== uri.scheme || folder.uri.authority !== uri.authority) return false;
+        return relativePath(folder.uri.path, uri.path) !== null;
+      })
+      .sort((left, right) => right.uri.path.length - left.uri.path.length);
     for (const folder of folders) {
-      if (folder.uri.scheme !== uri.scheme || folder.uri.authority !== uri.authority) continue;
       const rel = relativePath(folder.uri.path, uri.path);
       if (rel === null) continue;
       let dirRel = dirnamePath(rel === '' ? '.' : rel);
@@ -851,7 +860,10 @@ export class ProjectService implements vscode.Disposable {
     const uri = document.uri;
     const project = this.getProjectContaining(uri);
     if (!project) return;
-    if (project.kind === 'standalone') return;
+    if (project.kind === 'standalone') {
+      this.removeProject(project);
+      return;
+    }
     const rel = relativePath(project.rootUri.path, uri.path);
     if (rel === null || rel === '') return;
     if (!isTextOverlayPath(rel) && !isConfigFilename(basenamePath(rel))) return;
@@ -870,6 +882,18 @@ export class ProjectService implements vscode.Disposable {
       this.syncConfig(project);
     }
     this.scheduleRefresh(project, 100);
+  }
+
+  private projectOwnedByFolder(project: ProjectState, folderUri: vscode.Uri): boolean {
+    if (project.kind !== 'project' || !project.folderUri) return false;
+    return sameResource(project.folderUri, folderUri);
+  }
+
+  private removeProject(project: ProjectState): void {
+    this.cancelTimer(project.id);
+    if (!this.projects.delete(project.id)) return;
+    this.diagnostics.applyProject(project.id, project.rootUri, [], project.configFile);
+    this.emitter.fire(project);
   }
 
   private findProjectForWatcher(uri: vscode.Uri): ProjectState | null {

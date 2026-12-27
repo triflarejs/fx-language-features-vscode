@@ -70,7 +70,19 @@ export function satisfiesRange(versionInput: unknown, range: string): boolean {
   return alternatives.some((alternative) => {
     const comparators = alternative.match(/(\^|~|>=|<=|>|<|=)?\s*v?\d+(?:\.\d+)?(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?/g);
     if (!comparators || comparators.length === 0) return alternative === '';
-    return comparators.every((comparator) => satisfiesComparator(version, comparator));
+    if (!comparators.every((comparator) => satisfiesComparator(version, comparator))) return false;
+    if (version.prerelease === null) return true;
+    return comparators.some((comparator) => {
+      const match = /^(\^|~|>=|<=|>|<|=)?\s*(v?\d+(?:\.\d+)?(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)$/u.exec(comparator);
+      const target = match ? parseVersion(match[2]) : null;
+      return (
+        target !== null &&
+        target.prerelease !== null &&
+        target.major === version.major &&
+        target.minor === version.minor &&
+        target.patch === version.patch
+      );
+    });
   });
 }
 

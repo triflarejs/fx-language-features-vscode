@@ -1,6 +1,7 @@
 /** Test Explorer integration and headless run execution over the Fx Core runtime. */
 import * as vscode from 'vscode';
-import type { ExecutionOptions } from '@triflarejs/fx-core';
+import type { ExecutionOptions, FileSet } from '@triflarejs/fx-core';
+import { tokenizeWithComments } from '@triflarejs/fx-core/language';
 import { fxEngine } from '../engine/engine.ts';
 import { matchesGlob } from '../shared/glob.ts';
 import { normalizePath } from '../shared/paths.ts';
@@ -46,6 +47,28 @@ export interface TestExecutionSummary {
   failed: number;
   errors: number;
   cancelled: boolean;
+}
+
+export interface TestRunOutcomeObservation {
+  id: string;
+  label: string;
+  status: 'passed' | 'failed' | 'errored' | 'skipped';
+  message?: string;
+}
+
+export interface TestRunObservation {
+  outcomes: TestRunOutcomeObservation[];
+  output: string[];
+  ended: boolean;
+}
+
+export interface HeadlessRunObservation {
+  ok: boolean;
+  exitCode: number | null;
+  prints: string[];
+  warnings: string[];
+  errors: string[];
+  error: string;
 }
 
 function toRange(range: {
@@ -121,6 +144,8 @@ export class FxRunner implements vscode.Disposable {
   private activeAbort: AbortController | null = null;
   private activeToken = 0;
   private disposed = false;
+  private lastTestRun: TestRunObservation | null = null;
+  private lastHeadlessRun: HeadlessRunObservation | null = null;
 
   constructor(service: ProjectService, platform: FxPlatform, log: FxLog) {
     this.service = service;
@@ -145,8 +170,38 @@ export class FxRunner implements vscode.Disposable {
     );
     this.serviceListener = this.service.onDidChange((project) => {
       if (this.disposed) return;
+      if (!this.service.getProjects().includes(project)) {
+        this.removeProjectTests(project.id);
+        return;
+      }
       void this.refreshProjectTests(project, false);
     });
+  }
+
+  getLastTestRun(): TestRunObservation | null {
+    if (!this.lastTestRun) return null;
+    return {
+      outcomes: this.lastTestRun.outcomes.map((outcome) => ({ ...outcome })),
+      output: [...this.lastTestRun.output],
+      ended: this.lastTestRun.ended,
+    };
+  }
+
+  getLastHeadlessRun(): HeadlessRunObservation | null {
+    if (!this.lastHeadlessRun) return null;
+    return {
+      ...this.lastHeadlessRun,
+      prints: [...this.lastHeadlessRun.prints],
+      warnings: [...this.lastHeadlessRun.warnings],
+      errors: [...this.lastHeadlessRun.errors],
+    };
+  }
+
+  private removeProjectTests(projectId: string): void {
+    const tests = this.projectTests.get(projectId);
+    if (!tests) return;
+    this.projectTests.delete(projectId);
+    this.controller.items.delete(tests.root.id);
   }
 
   get activeInfo(): { kind: string; label: string } | null {
@@ -305,7 +360,9 @@ export class FxRunner implements vscode.Disposable {
     token: vscode.CancellationToken,
   ): Promise<TestExecutionSummary> {
     await this.refreshAll(token);
-    const run = this.controller.createTestRun(request, 'Fx Tests');
+    const observation: TestRunObservation = { outcomes: [], output: [], ended: false };
+    this.lastTestRun = observation;
+    const run = this.observeTestRun(this.controller.createTestRun(request, 'Fx Tests'), observation);
     const summary: TestExecutionSummary = { ran: 0, failed: 0, errors: 0, cancelled: false };
     try {
       const includeEntries: TestEntry[] = [];
@@ -349,13 +406,15 @@ export class FxRunner implements vscode.Disposable {
         const project = group[0]?.project;
         if (!project) continue;
         this.service.syncConfig(project);
+        const snapshot = this.service.snapshot(project);
+        const security = { ...project.config.security };
         const allowed = await this.confirmElevated(project, 'test');
         if (!allowed) {
           run.appendOutput(`Skipped ${project.name}: permission was not granted.\r\n`);
           for (const entry of group) run.skipped(entry.item);
           continue;
         }
-        const result = await this.runProjectTests(run, project, group, token);
+        const result = await this.runProjectTests(run, project, group, token, snapshot, security);
         summary.ran += result.ran;
         summary.failed += result.failed;
         summary.errors += result.errors;
@@ -370,11 +429,66 @@ export class FxRunner implements vscode.Disposable {
     }
   }
 
+  private observeTestRun(run: vscode.TestRun, observation: TestRunObservation): vscode.TestRun {
+    const statusMethods: Record<string, TestRunOutcomeObservation['status']> = {
+      passed: 'passed',
+      failed: 'failed',
+      errored: 'errored',
+      skipped: 'skipped',
+    };
+    const record = (status: TestRunOutcomeObservation['status'], args: unknown[]): void => {
+      const item = args[0] as vscode.TestItem | undefined;
+      if (!item || typeof item !== 'object') return;
+      let message: string | undefined;
+      const messageArg = status === 'failed' || status === 'errored' ? args[1] : undefined;
+      if (typeof messageArg === 'string') message = messageArg;
+      else if (isRecord(messageArg) && typeof messageArg.message === 'string') message = messageArg.message;
+      const outcome: TestRunOutcomeObservation = {
+        id: String(item.id),
+        label: String(item.label),
+        status,
+      };
+      if (message !== undefined) outcome.message = message;
+      observation.outcomes.push(outcome);
+    };
+    return new Proxy(run, {
+      get: (target, property) => {
+        const value = Reflect.get(target, property, target) as unknown;
+        if (typeof property === 'string' && typeof value === 'function') {
+          const invoke = value as (...args: unknown[]) => unknown;
+          if (property === 'end') {
+            return (...args: unknown[]) => {
+              observation.ended = true;
+              return invoke.apply(target, args);
+            };
+          }
+          if (property === 'appendOutput') {
+            return (...args: unknown[]) => {
+              if (typeof args[0] === 'string') observation.output.push(args[0]);
+              return invoke.apply(target, args);
+            };
+          }
+          const status = statusMethods[property];
+          if (status) {
+            return (...args: unknown[]) => {
+              record(status, args);
+              return invoke.apply(target, args);
+            };
+          }
+          return invoke.bind(target);
+        }
+        return value;
+      },
+    });
+  }
+
   private async runProjectTests(
     run: vscode.TestRun,
     project: ProjectState,
     group: TestEntry[],
     token: vscode.CancellationToken,
+    snapshot: FileSet,
+    security: ProjectState['config']['security'],
   ): Promise<TestExecutionSummary> {
     const summary: TestExecutionSummary = { ran: 0, failed: 0, errors: 0, cancelled: false };
     if (this.activeAbort) this.activeAbort.abort();
@@ -437,7 +551,7 @@ export class FxRunner implements vscode.Disposable {
         ...platformOptions,
         testSelection: selections,
         signal: abort.signal,
-        security: project.config.security,
+        security,
         prompt: async (message) => {
           const answer = await vscode.window.showInputBox({
             prompt: String(message),
@@ -450,7 +564,7 @@ export class FxRunner implements vscode.Disposable {
           this.handleTestEvent(context, event);
         },
       };
-      report = await fxEngine.test(this.service.snapshot(project), options);
+      report = await fxEngine.test(snapshot, options);
       let ignored = shouldIgnoreResult(this.tracker.generation, active.token, aborted);
       if (ignored || token.isCancellationRequested) {
         ignored = true;
@@ -621,6 +735,7 @@ export class FxRunner implements vscode.Disposable {
   }
 
   async runHeadless(project: ProjectState, requestedRunFile?: string): Promise<RunReportData | null> {
+    this.lastHeadlessRun = null;
     this.service.syncConfig(project);
     let runFile = requestedRunFile;
     if (runFile && !project.files.has(runFile)) runFile = undefined;
@@ -650,6 +765,9 @@ export class FxRunner implements vscode.Disposable {
       this.log.info('Fx Run', message);
       return null;
     }
+    this.service.syncConfig(project);
+    const snapshot = this.service.snapshot(project);
+    const security = { ...project.config.security };
     const allowed = await this.confirmElevated(project, 'run');
     if (!allowed) {
       this.log.info('Fx Run', `Run cancelled: permission was not granted for ${project.name}.`);
@@ -680,7 +798,7 @@ export class FxRunner implements vscode.Disposable {
         ...platformOptions,
         ...(runFile ? { entry: runFile } : {}),
         signal: abort.signal,
-        security: project.config.security,
+        security,
         prompt: async (message) => {
           const answer = await vscode.window.showInputBox({
             prompt: String(message),
@@ -700,7 +818,7 @@ export class FxRunner implements vscode.Disposable {
           }
         },
       };
-      const report = await fxEngine.run(this.service.snapshot(project), options);
+      const report = await fxEngine.run(snapshot, options);
       if (abort.signal.aborted || !this.tracker.isActive(active.token)) {
         this.log.info('Fx Run', 'Run cancelled.');
         return null;
@@ -715,6 +833,14 @@ export class FxRunner implements vscode.Disposable {
       }
       const errors = Array.isArray(report.errors) ? report.errors : [];
       const primaryError = report.error?.message ? String(report.error.message) : '';
+      this.lastHeadlessRun = {
+        ok: report.ok === true,
+        exitCode: typeof report.exitCode === 'number' ? report.exitCode : null,
+        prints: [...prints],
+        warnings: [...warnings],
+        errors: [...errors],
+        error: primaryError,
+      };
       for (const entry of errors) {
         const text = String(entry ?? '');
         if (text === '' || (primaryError !== '' && (text === primaryError || primaryError.includes(text)))) continue;
@@ -759,7 +885,19 @@ export class FxRunner implements vscode.Disposable {
     for (const [file, entry] of project.files) {
       if (!file.endsWith('.tfx')) continue;
       const text = new TextDecoder().decode(entry.bytes);
-      if (/\brun\.prompt\s*\(/u.test(text)) return true;
+      let tokens: ReturnType<typeof tokenizeWithComments>['tokens'];
+      try {
+        tokens = tokenizeWithComments(text, file).tokens;
+      } catch {
+        continue;
+      }
+      for (let index = 0; index < tokens.length; index += 1) {
+        const token = tokens[index];
+        if (!token || token.type !== 'ident' || token.value !== 'run') continue;
+        if (tokens[index + 1]?.value !== '.') continue;
+        if (tokens[index + 2]?.type !== 'ident' || tokens[index + 2]?.value !== 'prompt') continue;
+        if (tokens[index + 3]?.value === '(') return true;
+      }
     }
     return false;
   }

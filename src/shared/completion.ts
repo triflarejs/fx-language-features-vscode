@@ -207,57 +207,163 @@ const RUN_SNIPPETS: Array<{ label: string; snippet: string }> = [
   { label: 'run.stop', snippet: 'run.stop()' },
 ];
 
-function stringContextOnLine(line: string, cursor: number): { quote: string; quoteIndex: number } | null {
-  let quote: string | null = null;
-  let quoteIndex = -1;
-  for (let index = 0; index < cursor; index += 1) {
-    const ch = line[index];
-    if (quote === null) {
-      if (ch === '"' || ch === "'") {
-        quote = ch;
-        quoteIndex = index;
-      }
-    } else if (ch === '\\') {
-      index += 1;
-    } else if (ch === quote) {
-      quote = null;
-      quoteIndex = -1;
-    }
-  }
-  return quote !== null ? { quote, quoteIndex } : null;
+interface CodeState {
+  quote: string | null;
+  quoteStart: number;
+  lineComment: boolean;
+  blockComment: boolean;
 }
 
-function callBeforeString(line: string, quoteIndex: number): { callName: string; argumentIndex: number } | null {
-  const before = line.slice(0, quoteIndex);
-  // Scan backwards for the opening parenthesis of a call.
+function codeStateAt(text: string, offset: number): CodeState {
   let quote: string | null = null;
-  for (let index = before.length - 1; index >= 0; index -= 1) {
-    const ch = before[index];
-    if (ch === '"' || ch === "'") {
-      if (quote === null) quote = ch;
-      else if (quote === ch) quote = null;
+  let quoteStart = -1;
+  let lineComment = false;
+  let blockComment = false;
+  for (let index = 0; index < offset; index += 1) {
+    const ch = text[index];
+    const next = text[index + 1];
+    if (lineComment) {
+      if (ch === '\n') lineComment = false;
       continue;
     }
-    if (quote !== null) continue;
-    if (ch !== '(') continue;
-    const nameMatch = /([A-Za-z_$][\w$.]*)\s*$/.exec(before.slice(0, index));
+    if (blockComment) {
+      if (ch === '*' && next === '/') {
+        blockComment = false;
+        index += 1;
+      }
+      continue;
+    }
+    if (quote !== null) {
+      if (ch === '\\') {
+        index += 1;
+        continue;
+      }
+      if (ch === quote) {
+        quote = null;
+        quoteStart = -1;
+      }
+      continue;
+    }
+    if (ch === '/' && next === '/') {
+      lineComment = true;
+      index += 1;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      blockComment = true;
+      index += 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      quoteStart = index;
+    }
+  }
+  return { quote, quoteStart, lineComment, blockComment };
+}
+
+function callBeforeString(text: string, quoteOffset: number): { callName: string; argumentIndex: number } | null {
+  interface Delimiter {
+    index: number;
+    ch: string;
+  }
+  const stack: Delimiter[] = [];
+  let quote: string | null = null;
+  let lineComment = false;
+  let blockComment = false;
+  for (let index = 0; index < quoteOffset; index += 1) {
+    const ch = text[index];
+    const next = text[index + 1];
+    if (lineComment) {
+      if (ch === '\n') lineComment = false;
+      continue;
+    }
+    if (blockComment) {
+      if (ch === '*' && next === '/') {
+        blockComment = false;
+        index += 1;
+      }
+      continue;
+    }
+    if (quote !== null) {
+      if (ch === '\\') {
+        index += 1;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '/' && next === '/') {
+      lineComment = true;
+      index += 1;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      blockComment = true;
+      index += 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === '(' || ch === '[' || ch === '{') {
+      stack.push({ index, ch });
+      continue;
+    }
+    if (ch === ')' || ch === ']' || ch === '}') {
+      const expected = ch === ')' ? '(' : ch === ']' ? '[' : '{';
+      if (stack.length > 0 && stack[stack.length - 1]?.ch === expected) stack.pop();
+    }
+  }
+  for (let stackIndex = stack.length - 1; stackIndex >= 0; stackIndex -= 1) {
+    const opener = stack[stackIndex];
+    if (!opener || opener.ch !== '(') continue;
+    const nameMatch = /([A-Za-z_$][\w$.]*)\s*$/.exec(text.slice(0, opener.index));
     if (!nameMatch) continue;
     const callName = nameMatch[1] ?? '';
     if (!catalogEntry(callName) && !callName.startsWith('state.') && !callName.startsWith('run.')) continue;
-    // Count top-level commas between the parenthesis and the string.
+    // Count top-level commas between this parenthesis and the string.
     let depth = 0;
     let innerQuote: string | null = null;
+    let innerLineComment = false;
+    let innerBlockComment = false;
     let commas = 0;
-    for (let probe = index + 1; probe < quoteIndex; probe += 1) {
-      const current = before[probe];
+    for (let probe = opener.index + 1; probe < quoteOffset; probe += 1) {
+      const current = text[probe];
+      const next = text[probe + 1];
+      if (innerLineComment) {
+        if (current === '\n') innerLineComment = false;
+        continue;
+      }
+      if (innerBlockComment) {
+        if (current === '*' && next === '/') {
+          innerBlockComment = false;
+          probe += 1;
+        }
+        continue;
+      }
       if (innerQuote !== null) {
         if (current === '\\') probe += 1;
         else if (current === innerQuote) innerQuote = null;
         continue;
       }
-      if (current === '"' || current === "'") innerQuote = current;
-      else if (current === '(' || current === '[' || current === '{') depth += 1;
-      else if (current === ')' || current === ']' || current === '}') depth -= 1;
+      if (current === '/' && next === '/') {
+        innerLineComment = true;
+        probe += 1;
+        continue;
+      }
+      if (current === '/' && next === '*') {
+        innerBlockComment = true;
+        probe += 1;
+        continue;
+      }
+      if (current === '"' || current === "'") {
+        innerQuote = current;
+        continue;
+      }
+      if (current === '(' || current === '[' || current === '{') depth += 1;
+      else if (current === ')' || current === ']' || current === '}') depth = Math.max(0, depth - 1);
       else if (current === ',' && depth === 0) commas += 1;
     }
     return { callName, argumentIndex: commas };
@@ -268,13 +374,11 @@ function callBeforeString(line: string, quoteIndex: number): { callName: string;
 /** Detect the completion context at a document position. */
 export function completionContext(text: string, position: Position): CompletionContext {
   const offset = offsetAt(text, position);
-  const lineStart = text.lastIndexOf('\n', Math.max(0, offset - 1)) + 1;
-  const line = text.slice(lineStart, offset);
-  const stringContext = stringContextOnLine(line, line.length);
-  if (stringContext) {
-    const call = callBeforeString(line, stringContext.quoteIndex);
+  const state = codeStateAt(text, offset);
+  if (state.quote !== null) {
+    const call = callBeforeString(text, state.quoteStart);
     if (call) {
-      const start = lineStart + stringContext.quoteIndex + 1;
+      const start = state.quoteStart + 1;
       return {
         kind: 'callArg',
         start,
@@ -282,10 +386,16 @@ export function completionContext(text: string, position: Position): CompletionC
         prefix: text.slice(start, offset),
         callName: call.callName,
         argumentIndex: call.argumentIndex,
-        quote: stringContext.quote,
+        quote: state.quote,
       };
     }
+    return { kind: 'none', start: offset, end: offset, prefix: '' };
   }
+  if (state.lineComment || state.blockComment) {
+    return { kind: 'none', start: offset, end: offset, prefix: '' };
+  }
+  const lineStart = text.lastIndexOf('\n', Math.max(0, offset - 1)) + 1;
+  const line = text.slice(lineStart, offset);
   const member = /([A-Za-z_$][\w$]*)\.([A-Za-z0-9_$]*)$/.exec(line);
   if (member) {
     const prefix = member[2] ?? '';

@@ -96,6 +96,11 @@ async function bundleWebHarness(tmpDir) {
   });
 }
 
+function isWithin(base, target) {
+  const relative = path.relative(base, target);
+  return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+}
+
 function startServer(tmpDir) {
   const server = http.createServer((request, response) => {
     const requestUrl = new URL(request.url ?? '/', 'http://127.0.0.1');
@@ -118,7 +123,7 @@ function startServer(tmpDir) {
       );
       return;
     }
-    if (file === null || (!file.startsWith(root) && !file.startsWith(tmpDir))) {
+    if (file === null || (!isWithin(root, file) && !isWithin(tmpDir, file))) {
       response.writeHead(404);
       response.end('Not found');
       return;

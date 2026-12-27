@@ -136,6 +136,8 @@ export class FxCommands implements vscode.Disposable {
   private readonly log: FxLog;
   private previewSession: CliPreviewSession | null = null;
   private previewInfo: PreviewState | null = null;
+  private previewGeneration = 0;
+  private disposed = false;
   private readonly previewEmitter = new vscode.EventEmitter<PreviewState | null>();
   readonly onDidChangePreview = this.previewEmitter.event;
   private readonly disposables: vscode.Disposable[] = [];
@@ -194,6 +196,8 @@ export class FxCommands implements vscode.Disposable {
   private async projectFor(arg?: unknown): Promise<ProjectState | null> {
     const uri = uriFromArg(arg);
     if (uri) {
+      const exact = this.service.getProjectForRoot(uri);
+      if (exact) return exact;
       const project = await this.service.findProjectForDocument(uri);
       if (project) return project;
     }
@@ -315,7 +319,11 @@ export class FxCommands implements vscode.Disposable {
       return;
     }
     await this.saveTouchedDocuments(touched, dirtyBefore, 'lint fixes');
-    for (const edit of edits) updateSnapshotText(project, edit.file, edit.newText);
+    for (const edit of edits) {
+      const uri = fileUri(project.rootUri, edit.file);
+      const document = vscode.workspace.textDocuments.find((item) => item.uri.toString() === uri.toString());
+      updateSnapshotText(project, edit.file, document ? document.getText() : edit.newText);
+    }
     this.log.info('Fx', `Fixed lint issues in ${edits.length} file${edits.length === 1 ? '' : 's'}.`);
     await this.service.refreshProject(project, { explicit: false });
   }
@@ -359,7 +367,11 @@ export class FxCommands implements vscode.Disposable {
         return;
       }
       await this.saveTouchedDocuments(touched, dirtyBefore, 'format edits');
-      for (const change of changes) updateSnapshotText(project, change.file, change.newText);
+      for (const change of changes) {
+        const uri = fileUri(project.rootUri, change.file);
+        const document = vscode.workspace.textDocuments.find((item) => item.uri.toString() === uri.toString());
+        updateSnapshotText(project, change.file, document ? document.getText() : change.newText);
+      }
       this.log.info('Fx', `Formatted ${changes.length} file${changes.length === 1 ? '' : 's'} in ${project.name}.`);
       await this.service.refreshProject(project, { explicit: false });
     } else {
@@ -548,12 +560,23 @@ export class FxCommands implements vscode.Disposable {
     }
     const folder = vscode.Uri.joinPath(input, '..');
     const stem = stripExtension(basenamePath(input.path)) || 'project';
-    let outputUri: vscode.Uri | null;
+    let outputUri: vscode.Uri | null = null;
     const besideUri = vscode.Uri.joinPath(folder, `${stem}.tfx`);
+    let besideExists = true;
     try {
-      await vscode.workspace.fs.writeFile(besideUri, encodeText(source));
-      outputUri = besideUri;
+      await vscode.workspace.fs.stat(besideUri);
     } catch {
+      besideExists = false;
+    }
+    if (!besideExists) {
+      try {
+        await vscode.workspace.fs.writeFile(besideUri, encodeText(source));
+        outputUri = besideUri;
+      } catch {
+        // Fall through to the Save dialog.
+      }
+    }
+    if (!outputUri) {
       const chosen = await vscode.window.showSaveDialog({
         defaultUri: besideUri,
         filters: { 'Fx source': ['tfx'] },
@@ -584,6 +607,7 @@ export class FxCommands implements vscode.Disposable {
   }
 
   private async stopPreview(): Promise<void> {
+    this.previewGeneration += 1;
     const session = this.previewSession;
     this.previewSession = null;
     this.previewInfo = null;
@@ -604,12 +628,24 @@ export class FxCommands implements vscode.Disposable {
     const useCliSetting = vscode.workspace.getConfiguration('fx').get<boolean>('preview.useCli', false);
     if (useCliSetting && this.platform.kind === 'node' && vscode.workspace.isTrusted && this.platform.startCliPreview) {
       await this.stopPreview();
+      if (this.disposed) return;
+      const generation = ++this.previewGeneration;
       const cwd = project.rootUri.fsPath;
       if (cwd && cwd !== '') {
         const session = await this.platform.startCliPreview({
           cwd,
           onLog: (line) => this.log.line('Fx Build', line),
         });
+        if (this.disposed || this.previewGeneration !== generation) {
+          if (session) {
+            try {
+              await session.stop();
+            } catch (error) {
+              this.log.error('Fx', 'preview:stop', 'Could not stop a superseded Fx preview server.', error);
+            }
+          }
+          return;
+        }
         if (session) {
           this.previewSession = session;
           this.previewInfo = { projectId: project.id, projectName: project.name, url: session.url, port: session.port };
@@ -775,6 +811,7 @@ export class FxCommands implements vscode.Disposable {
   }
 
   async dispose(): Promise<void> {
+    this.disposed = true;
     for (const disposable of this.disposables) disposable.dispose();
     this.disposables.length = 0;
     await this.stopPreview();

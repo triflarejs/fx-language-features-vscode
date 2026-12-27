@@ -235,8 +235,21 @@ function featureCompletions(): ConfigCompletion[] {
   }));
 }
 
+function normalizeConfigPath(path: readonly string[]): string[] {
+  if (
+    path.length >= 3 &&
+    path[0] === 'fx' &&
+    path[1] === 'features' &&
+    (path[2] === 'tests' || path[2] === 'run' || path[2] === 'partialSprites')
+  ) {
+    return ['fx', path[2], ...path.slice(3)];
+  }
+  return [...path];
+}
+
 function keysForPath(path: readonly string[]): ConfigCompletion[] {
   const joined = path.join('.');
+  const normalized = normalizeConfigPath(path).join('.');
   if (path.length === 0) {
     return [
       ...CONFIG_TOP_LEVEL_KEYS.map((key) => keyCompletion(key, 'property', key)),
@@ -260,8 +273,8 @@ function keysForPath(path: readonly string[]): ConfigCompletion[] {
   }
   if (joined === 'fx') return CONFIG_FX_KEYS.map((key) => keyCompletion(key, 'property', `fx.${key}`));
   if (joined === 'fx.features' || joined === 'features') return featureCompletions();
-  if (joined === 'fx.lint') return CONFIG_LINT_KEYS.map((key) => keyCompletion(key, 'property', `fx.lint.${key}`));
-  if (joined === 'fx.lint.rules') {
+  if (normalized === 'fx.lint') return CONFIG_LINT_KEYS.map((key) => keyCompletion(key, 'property', `fx.lint.${key}`));
+  if (normalized === 'fx.lint.rules') {
     return Object.values(LINT_RULES).map((rule) => ({
       label: rule.id,
       kind: 'rule' as const,
@@ -270,20 +283,22 @@ function keysForPath(path: readonly string[]): ConfigCompletion[] {
       insertText: `${rule.id}: `,
     }));
   }
-  if (joined === 'fx.security') {
+  if (normalized === 'fx.security') {
     return CONFIG_SECURITY_KEYS.map((key) => keyCompletion(key, 'property', `fx.security.${key}`));
   }
-  if (joined === 'fx.tests') return CONFIG_TEST_KEYS.map((key) => keyCompletion(key, 'property', `fx.tests.${key}`));
-  if (joined === 'fx.run') return CONFIG_RUN_KEYS.map((key) => keyCompletion(key, 'property', `fx.run.${key}`));
+  if (normalized === 'fx.tests') {
+    return CONFIG_TEST_KEYS.map((key) => keyCompletion(key, 'property', `fx.tests.${key}`));
+  }
+  if (normalized === 'fx.run') return CONFIG_RUN_KEYS.map((key) => keyCompletion(key, 'property', `fx.run.${key}`));
   if (path[0] === 'vendor' && path.length >= 2) {
     return CONFIG_VENDOR_KEYS.map((key) => keyCompletion(key, 'property', `vendor.${key}`));
   }
-  if (joined === 'fx.tests' || joined === 'fx.run') return [];
   return [];
 }
 
 function valueCompletions(path: readonly string[]): ConfigCompletion[] {
-  const joined = path.join('.');
+  const normalizedPath = normalizeConfigPath(path);
+  const joined = normalizedPath.join('.');
   if (joined === 'fx.lint.extends') {
     return LINT_PRESET_NAMES.map((name) => ({
       label: name,
@@ -291,7 +306,12 @@ function valueCompletions(path: readonly string[]): ConfigCompletion[] {
       documentation: `Rules enabled by the ${name} preset: ${(LINT_PRESETS[name] ?? []).join(', ')}.`,
     }));
   }
-  if (path[0] === 'fx' && path[1] === 'lint' && path[2] === 'rules' && path.length >= 4) {
+  if (
+    normalizedPath[0] === 'fx' &&
+    normalizedPath[1] === 'lint' &&
+    normalizedPath[2] === 'rules' &&
+    normalizedPath.length >= 4
+  ) {
     return CONFIG_LINT_LEVELS.map((level) => {
       const canonical = CONFIG_LINT_LEVEL_ALIASES[level as keyof typeof CONFIG_LINT_LEVEL_ALIASES];
       return {
@@ -361,23 +381,25 @@ export function configHover(text: string, position: Position): { markdown: strin
   if (!token) return null;
   const word = token.word;
   const context = yamlContext(text, position);
+  const normalizedPath = normalizeConfigPath(context.path);
+  const contextPath = normalizedPath.join('.');
   const upper = word.toUpperCase();
   const rule = LINT_RULES[upper];
-  if (rule && (context.inValue || context.path.join('.') === 'fx.lint.rules' || /^FX\d+$/u.test(upper))) {
+  if (rule && (context.inValue || contextPath === 'fx.lint.rules' || /^FX\d+$/u.test(upper))) {
     const category = LINT_CATEGORIES[rule.category as keyof typeof LINT_CATEGORIES] ?? rule.category;
     const fixable = rule.fixable ? '\n\nFixable by Fx: Fix All Lint Issues.' : '';
     return {
       markdown: `**${rule.id} — ${rule.summary}**\n\n${rule.explanation}\n\nCategory: ${category} • Default: ${rule.severity}${fixable}`,
     };
   }
-  if (LINT_PRESET_NAMES.includes(word) && context.path.join('.') === 'fx.lint.extends') {
+  if (LINT_PRESET_NAMES.includes(word) && contextPath === 'fx.lint.extends') {
     const rules = LINT_PRESETS[word] ?? [];
     return {
       markdown: `**Lint preset: ${word}**\n\nRules: ${rules.join(', ') || 'none'}`,
     };
   }
   const securityMode = CONFIG_SECURITY_MODES.includes(word);
-  if (securityMode && context.path.join('.') === 'fx.security.extensions') {
+  if (securityMode && contextPath === 'fx.security.extensions') {
     return {
       markdown:
         word === 'unsandboxed'
@@ -385,25 +407,27 @@ export function configHover(text: string, position: Position): { markdown: strin
           : '**sandboxed**\n\nUntrusted extensions run in the sandbox.',
     };
   }
-  if (CONFIG_LINT_LEVELS.includes(word) && context.path[0] === 'fx' && context.path[2] === 'rules') {
+  if (CONFIG_LINT_LEVELS.includes(word) && normalizedPath[0] === 'fx' && normalizedPath[2] === 'rules') {
     const canonical = CONFIG_LINT_LEVEL_ALIASES[word as keyof typeof CONFIG_LINT_LEVEL_ALIASES];
     return {
-      markdown: `**${word}**${canonical === word ? '' : ` (same as ${canonical})`}\n\nLevel for \`${context.path[3] ?? 'the rule'}\`.`,
+      markdown: `**${word}**${canonical === word ? '' : ` (same as ${canonical})`}\n\nLevel for \`${normalizedPath[3] ?? 'the rule'}\`.`,
     };
   }
   const feature = OPTIONAL_FEATURES[word];
   if (
     feature &&
-    (context.path.join('.') === 'fx.features' ||
-      context.path.join('.') === 'features' ||
+    (contextPath === 'fx.features' ||
+      contextPath === 'features' ||
       context.inValue ||
-      context.path[context.path.length - 1] === word)
+      normalizedPath[normalizedPath.length - 1] === word)
   ) {
     return {
       markdown: `**${feature.title}** (\`${feature.name}\`)\n\n${feature.summary}\n\nKind: ${feature.kind}`,
     };
   }
-  const fullPath = context.inValue ? [...context.path.slice(0, -1), word].join('.') : [...context.path, word].join('.');
+  const fullPath = normalizeConfigPath(
+    context.inValue ? [...context.path.slice(0, -1), word] : [...context.path, word],
+  ).join('.');
   const docs = CONFIG_KEY_DOCS[fullPath] ?? CONFIG_KEY_DOCS[word];
   if (docs && (context.inValue === false || CONFIG_KEY_DOCS[fullPath])) {
     return { markdown: `**${fullPath || word}**\n\n${docs}` };

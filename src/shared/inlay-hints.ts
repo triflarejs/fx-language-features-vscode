@@ -60,6 +60,11 @@ export function inlayHintsForText(
       index = newline < 0 ? text.length : newline + 1;
       continue;
     }
+    if (ch === '/' && text[index + 1] === '*') {
+      const close = text.indexOf('*/', index + 2);
+      index = close < 0 ? text.length : close + 2;
+      continue;
+    }
     if (!/[A-Za-z_$]/.test(ch ?? '')) {
       index += 1;
       continue;
@@ -79,7 +84,6 @@ export function inlayHintsForText(
     let depth = 0;
     let quote: string | null = null;
     let argumentIndex = 0;
-    let argumentStart = probe + 1;
     const insertHint = (offset: number, paramIndex: number) => {
       if (offset < startOffset || offset > endOffset) return;
       const param = params[paramIndex];
@@ -95,29 +99,51 @@ export function inlayHintsForText(
     let hasArgument = false;
     for (let cursor = probe + 1; cursor < text.length; cursor += 1) {
       const current = text[cursor];
+      const next = text[cursor + 1];
       if (quote !== null) {
         if (current === '\\') cursor += 1;
         else if (current === quote) quote = null;
         continue;
       }
-      if (current === '"' || current === "'") {
-        quote = current;
-        if (!hasArgument) {
-          hasArgument = true;
-          while (argumentStart < cursor && /\s/.test(text[argumentStart] ?? '')) argumentStart += 1;
-          insertHint(argumentStart, argumentIndex);
-        }
+      if (current === '/' && next === '/') {
+        const newline = text.indexOf('\n', cursor + 2);
+        if (newline < 0) break;
+        cursor = newline;
         continue;
       }
-      if (current === '(' || current === '[' || current === '{') depth += 1;
-      else if (current === ')' || current === ']' || current === '}') {
+      if (current === '/' && next === '*') {
+        const close = text.indexOf('*/', cursor + 2);
+        if (close < 0) break;
+        cursor = close + 1;
+        continue;
+      }
+      if (current === '"' || current === "'") {
+        if (!hasArgument) {
+          hasArgument = true;
+          insertHint(cursor, argumentIndex);
+        }
+        quote = current;
+        continue;
+      }
+      if (current === '(' || current === '[' || current === '{') {
+        if (!hasArgument) {
+          hasArgument = true;
+          insertHint(cursor, argumentIndex);
+        }
+        depth += 1;
+        continue;
+      }
+      if (current === ')' || current === ']' || current === '}') {
         if (current === ')' && depth === 0) break;
         depth = Math.max(0, depth - 1);
-      } else if (current === ',' && depth === 0) {
+        continue;
+      }
+      if (current === ',' && depth === 0) {
         argumentIndex += 1;
         hasArgument = false;
-        argumentStart = cursor + 1;
-      } else if (!hasArgument && depth === 0 && !/\s/.test(current ?? '')) {
+        continue;
+      }
+      if (!hasArgument && !/\s/u.test(current ?? '')) {
         hasArgument = true;
         insertHint(cursor, argumentIndex);
       }

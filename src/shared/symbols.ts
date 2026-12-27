@@ -310,21 +310,29 @@ export function docCommentAbove(text: string, line: number): string | null {
       continue;
     }
     if (trimmed.endsWith('*/')) {
-      const block: string[] = [trimmed];
-      index -= 1;
-      while (index >= 0) {
-        const current = (lines[index] ?? '').trim();
-        block.unshift(
-          current
-            .replace(/^\/\*\*?/u, '')
-            .replace(/\*\/$/u, '')
-            .replace(/^\*\s?/u, ''),
-        );
-        if (current.startsWith('/*')) break;
-        index -= 1;
+      const block: string[] = [];
+      const closingIndex = index;
+      let blockIndex = index;
+      let currentLine = trimmed;
+      while (blockIndex >= 0) {
+        const open = currentLine.indexOf('/*');
+        if (open >= 0) {
+          let content = currentLine.slice(open + 2).replace(/^\*+/u, '');
+          if (blockIndex === closingIndex) content = content.replace(/\*\/$/u, '');
+          content = content.replace(/^\*\s?/u, '').trim();
+          if (content !== '') block.unshift(content);
+          break;
+        }
+        let content = currentLine;
+        if (blockIndex === closingIndex) content = content.replace(/\*\/$/u, '');
+        content = content.replace(/^\*\s?/u, '').trim();
+        if (content !== '') block.unshift(content);
+        blockIndex -= 1;
+        if (blockIndex < 0) break;
+        currentLine = (lines[blockIndex] ?? '').trim();
       }
-      collected.unshift(...block.map((item) => item.trim()).filter((item) => item !== ''));
-      continue;
+      collected.unshift(...block);
+      break;
     }
     break;
   }

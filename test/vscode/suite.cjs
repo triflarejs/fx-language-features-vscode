@@ -45,6 +45,27 @@ async function revertActive() {
   await sleep(250);
 }
 
+function outcomeDetails(observation) {
+  if (!observation) return 'no test run observation';
+  return JSON.stringify({
+    ended: observation.ended,
+    outcomes: observation.outcomes.map((outcome) => [outcome.label, outcome.status, outcome.message ?? '']),
+    output: observation.output,
+  });
+}
+
+function assertTestOutcomes(observation, expected, label) {
+  assert.ok(observation?.ended, `${label}: test run ended (${outcomeDetails(observation)})`);
+  const actual = observation.outcomes.map((outcome) => `${outcome.status}:${outcome.label}`).sort();
+  const wanted = expected.map((outcome) => `${outcome.status}:${outcome.label}`).sort();
+  assert.deepEqual(actual, wanted, `${label}: ${outcomeDetails(observation)}`);
+  assert.equal(
+    observation.outcomes.some((outcome) => outcome.status === 'errored'),
+    false,
+    `${label}: runtime initialization errors must not appear as test errors (${outcomeDetails(observation)})`,
+  );
+}
+
 exports.run = async function run() {
   const root = process.env.FX_PROJECT_DIR;
   assert.ok(root, 'FX_PROJECT_DIR is required');
@@ -55,8 +76,12 @@ exports.run = async function run() {
   try {
     const extension = vscode.extensions.getExtension('triflarejs.fx-language-features');
     assert.ok(extension, 'Extension is installed');
-    await extension.activate();
+    const api = await extension.activate();
     assert.equal(extension.isActive, true, 'Extension is active');
+    assert.ok(
+      api && typeof api.getLastTestRun === 'function' && typeof api.getLastHeadlessRun === 'function',
+      'Extension exposes test run observations',
+    );
 
     const registered = await vscode.commands.getCommands(true);
     for (const command of [
@@ -367,11 +392,18 @@ exports.run = async function run() {
     );
 
     await vscode.commands.executeCommand('fx.test.run', mainUri);
-    await sleep(800);
+    assertTestOutcomes(
+      api.getLastTestRun(),
+      [
+        { label: 'score works', status: 'passed' },
+        { label: 'score works extra', status: 'passed' },
+      ],
+      'All fixture tests pass',
+    );
     await vscode.commands.executeCommand('fx.test.runFile', testUri, {
       test: { name: 'score works', file: 'test/score.test.tfx', line: 1, column: 1 },
     });
-    await sleep(600);
+    assertTestOutcomes(api.getLastTestRun(), [{ label: 'score works', status: 'passed' }], 'Selected test executes');
 
     const failingPath = path.join(root, 'test/failing.test.tfx');
     fs.writeFileSync(
@@ -380,14 +412,36 @@ exports.run = async function run() {
     );
     await refresh(mainUri);
     await vscode.commands.executeCommand('fx.test.run', mainUri);
-    await sleep(800);
+    assertTestOutcomes(
+      api.getLastTestRun(),
+      [
+        { label: 'score works', status: 'passed' },
+        { label: 'score works extra', status: 'passed' },
+        { label: 'fails on purpose', status: 'failed' },
+      ],
+      'Deliberate failure is reported',
+    );
     fs.rmSync(failingPath, { force: true });
     await refresh(mainUri);
     await vscode.commands.executeCommand('fx.test.run', mainUri);
-    await sleep(500);
+    assertTestOutcomes(
+      api.getLastTestRun(),
+      [
+        { label: 'score works', status: 'passed' },
+        { label: 'score works extra', status: 'passed' },
+      ],
+      'Test run recovers after the failing test is removed',
+    );
 
     await vscode.commands.executeCommand('fx.run', runUri);
-    await sleep(800);
+    const headless = api.getLastHeadlessRun();
+    assert.ok(headless, 'Headless run records its result');
+    assert.equal(headless.ok, true, `Headless run succeeds: ${JSON.stringify(headless)}`);
+    assert.equal(
+      headless.prints.includes('fixture run'),
+      true,
+      `Headless run prints fixture run: ${JSON.stringify(headless)}`,
+    );
     await vscode.commands.executeCommand('fx.stop');
 
     // Build, archive open, decompile, open config, renamed config build.

@@ -6,11 +6,19 @@ import { FxDiagnostics } from './diagnostics.ts';
 import { FxLog } from './logging.ts';
 import { ProjectService } from './project-service.ts';
 import { registerProviders } from './providers.ts';
-import { FxRunner } from './runner.ts';
+import { FxRunner, type HeadlessRunObservation, type TestRunObservation } from './runner.ts';
 import { FxSidebar } from './sidebar.ts';
 import { FxStatusBar } from './status-bar.ts';
 
-export async function activateExtension(context: vscode.ExtensionContext, platform: FxPlatform): Promise<void> {
+export interface FxExtensionApi {
+  getLastTestRun(): TestRunObservation | null;
+  getLastHeadlessRun(): HeadlessRunObservation | null;
+}
+
+export async function activateExtension(
+  context: vscode.ExtensionContext,
+  platform: FxPlatform,
+): Promise<FxExtensionApi> {
   const log = new FxLog();
   context.subscriptions.push(log);
 
@@ -56,4 +64,8 @@ export async function activateExtension(context: vscode.ExtensionContext, platfo
   } catch (error) {
     log.error('Fx', 'activation:discover', 'Could not discover an Fx project', error);
   }
+  return {
+    getLastTestRun: () => runner.getLastTestRun(),
+    getLastHeadlessRun: () => runner.getLastHeadlessRun(),
+  };
 }

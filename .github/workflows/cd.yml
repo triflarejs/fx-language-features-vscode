@@ -6,6 +6,12 @@ on:
       - latest
       - beta
       - alpha
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish again (for example v1.2.3)
+        required: true
+        type: string
 
 concurrency:
   group: release-${{ github.ref }}
@@ -57,13 +63,15 @@ jobs:
 
   release:
     needs: preflight
-    if: needs.preflight.outputs.skip != 'true'
+    if: github.event_name == 'push' && needs.preflight.outputs.skip != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       issues: write
       pull-requests: write
       id-token: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -102,18 +110,83 @@ jobs:
             echo "::notice::No release was created; skipping Marketplace and Open VSX publishing."
             exit 0
           fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: [preflight, release]
+    if: |
+      always() &&
+      needs.preflight.result == 'success' &&
+      needs.preflight.outputs.skip != 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (needs.release.result == 'success' && needs.release.outputs.tag != '')) &&
+      (needs.preflight.outputs.marketplace == 'true' || needs.preflight.outputs.ovsx == 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Resolve release tag
+        id: target
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-$RELEASE_TAG}"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tag '$tag' is not a valid vX.Y.Z or prerelease tag."
+            exit 1
+          fi
           version="${tag#v}"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          prerelease=false
           case "$version" in
-            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
-            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+            *-*) prerelease=true ;;
           esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.target.outputs.tag }}
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download retained VSIX
+        id: retained
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ steps.target.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          if gh release download "$TAG" --pattern 'fx-language-features-*.vsix' --dir release-assets; then
+            if ls release-assets/fx-language-features-*.vsix > /dev/null 2>&1; then
+              vsix="$(ls release-assets/fx-language-features-*.vsix | head -n 1)"
+              echo "vsix=$vsix" >> "$GITHUB_OUTPUT"
+              echo "Using retained VSIX $vsix from $TAG."
+            fi
+          else
+            echo "::notice::No retained VSIX asset found on $TAG; it will be packaged from the tag."
+          fi
 
       - name: Package extension
         id: package
-        if: steps.release.outputs.version != '' && ((needs.preflight.outputs.marketplace == 'true' && steps.release.outputs.prerelease != 'true') || needs.preflight.outputs.ovsx == 'true')
+        if: steps.retained.outputs.vsix == ''
         env:
-          PRERELEASE: ${{ steps.release.outputs.prerelease }}
+          PRERELEASE: ${{ steps.target.outputs.prerelease }}
+          TAG: ${{ steps.target.outputs.tag }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           if [ "$PRERELEASE" = "true" ]; then
@@ -123,18 +196,44 @@ jobs:
           fi
           vsix="$(ls fx-language-features-*.vsix | head -n 1)"
           echo "vsix=$vsix" >> "$GITHUB_OUTPUT"
+          gh release upload "$TAG" "$vsix" --clobber
+
+      - name: Select VSIX
+        id: vsix
+        env:
+          RETAINED: ${{ steps.retained.outputs.vsix }}
+          PACKAGED: ${{ steps.package.outputs.vsix }}
+        run: |
+          set -euo pipefail
+          vsix="${RETAINED:-$PACKAGED}"
+          test -n "$vsix"
+          echo "vsix=$vsix" >> "$GITHUB_OUTPUT"
 
       - name: Publish to VS Code Marketplace
-        if: steps.package.outputs.vsix != '' && needs.preflight.outputs.marketplace == 'true' && steps.release.outputs.prerelease != 'true'
+        id: marketplace
+        continue-on-error: true
+        if: steps.vsix.outputs.vsix != '' && needs.preflight.outputs.marketplace == 'true' && steps.target.outputs.prerelease != 'true'
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: npx vsce publish --packagePath "${{ steps.package.outputs.vsix }}" --skip-duplicate
+        run: npx vsce publish --packagePath "${{ steps.vsix.outputs.vsix }}" --skip-duplicate
 
       - name: Publish to Open VSX
-        if: steps.package.outputs.vsix != '' && needs.preflight.outputs.ovsx == 'true'
+        id: ovsx
+        continue-on-error: true
+        if: steps.vsix.outputs.vsix != '' && needs.preflight.outputs.ovsx == 'true'
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
-        run: npx --yes ovsx@1.5.0 publish --packagePath "${{ steps.package.outputs.vsix }}" --skip-duplicate
+        run: npx --yes ovsx@1.5.0 publish --packagePath "${{ steps.vsix.outputs.vsix }}" --skip-duplicate
+
+      - name: Report publish failures
+        if: steps.marketplace.outcome == 'failure' || steps.ovsx.outcome == 'failure'
+        env:
+          TAG: ${{ steps.target.outputs.tag }}
+        run: |
+          echo "Marketplace publish: ${{ steps.marketplace.outcome }}"
+          echo "Open VSX publish: ${{ steps.ovsx.outcome }}"
+          echo "::error::Extension registry publishing failed for $TAG. Re-run this workflow with tag $TAG to retry."
+          exit 1
 
   sync-down:
     needs: release

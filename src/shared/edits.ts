@@ -2,6 +2,14 @@
 import { offsetsToRange } from './locations.ts';
 import type { ConfigDiagnosticData, TextEditData } from './types.ts';
 
+function lineStartOffsets(text: string): number[] {
+  const offsets = [0];
+  for (let index = 0; index < text.length; index += 1) {
+    if (text[index] === '\n') offsets.push(index + 1);
+  }
+  return offsets;
+}
+
 function commonPrefixLength(left: string, right: string): number {
   const limit = Math.min(left.length, right.length);
   let index = 0;
@@ -62,7 +70,7 @@ export function configSuggestionEdit(text: string, diagnostic: ConfigDiagnosticD
     length = match ? match[0].length : 0;
   }
   if (length === 0) return null;
-  const startOffset = lines.slice(0, lineIndex).reduce((sum, item) => sum + item.length + 1, 0) + startCharacter;
+  const startOffset = (lineStartOffsets(text)[lineIndex] ?? 0) + startCharacter;
   const inText = text.slice(startOffset, startOffset + length);
   if (inText === diagnostic.suggestion) return null;
   return {
@@ -79,7 +87,7 @@ export function disableRuleEdit(text: string, line: number, ruleId: string, eol 
   const target = lines[line - 1] ?? '';
   const indentMatch = /^[ \t]*/u.exec(target);
   const indent = indentMatch ? indentMatch[0] : '';
-  const startOffset = lines.slice(0, line - 1).reduce((sum, item) => sum + item.length + 1, 0);
+  const startOffset = lineStartOffsets(text)[line - 1] ?? text.length;
   const snippet = `${indent}// fx-lint-disable-next-line ${ruleId}${eol}`;
   return {
     range: offsetsToRange(text, startOffset, startOffset),

@@ -119,12 +119,13 @@ export function semanticTokensForText(
   const definitions = new Map<string, string>();
   const references = new Map<string, string>();
   if (analysis) {
+    const symbolsById = new Map(analysis.symbols.map((symbol) => [symbol.id, symbol]));
     for (const symbol of analysis.symbols) {
       if (symbol.file === file) definitions.set(`${symbol.line}:${symbol.column}`, symbol.kind);
     }
     for (const reference of analysis.references) {
-      if (reference.file !== file || !reference.resolved) continue;
-      const symbol = analysis.symbols.find((item) => item.id === reference.symbolId);
+      if (reference.file !== file || !reference.resolved || !reference.symbolId) continue;
+      const symbol = symbolsById.get(reference.symbolId);
       if (symbol) references.set(`${reference.line}:${reference.column}`, symbol.kind);
     }
   }

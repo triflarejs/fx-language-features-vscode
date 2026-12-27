@@ -107,13 +107,14 @@ async function guard<T>(log: FxLog, key: string, fallback: T, work: () => T | Pr
 async function documentContext(
   service: ProjectService,
   document: vscode.TextDocument,
+  fresh = false,
 ): Promise<{ project: ProjectState | null; rel: string; analysis: ProjectAnalysis | null }> {
   const project = await service.findProjectForDocument(document.uri);
   if (!project) {
     return { project: null, rel: basenamePath(document.uri.path), analysis: null };
   }
   const rel = relativePath(project.rootUri.path, document.uri.path) ?? basenamePath(document.uri.path);
-  const analysis = await service.ensureAnalysis(project);
+  const analysis = await service.ensureAnalysis(project, fresh);
   return { project, rel, analysis };
 }
 
@@ -568,8 +569,10 @@ export function registerProviders(context: vscode.ExtensionContext, log: FxLog, 
     vscode.languages.registerRenameProvider(TFX_SELECTOR, {
       prepareRename(document, position) {
         return guard<{ range: vscode.Range; placeholder: string } | null>(log, 'prepareRename', null, async () => {
-          const { rel, analysis } = await documentContext(service, document);
-          if (!analysis) return null;
+          const { project, rel, analysis } = await documentContext(service, document, true);
+          if (!project || !analysis) return null;
+          const version = project.version;
+          if (project.analysisVersion !== version) return null;
           const hit = symbolHitAt(analysis, rel, fromPosition(position));
           if (!hit) return null;
           if (hit.definition.kind === 'sprite' || hit.definition.kind === 'stage' || hit.definition.kind === 'test') {
@@ -582,14 +585,16 @@ export function registerProviders(context: vscode.ExtensionContext, log: FxLog, 
             endLine: location.endLine,
             endColumn: location.endColumn,
           });
-          if (!range) return null;
+          if (!range || project.version !== version) return null;
           return { range: toRange(range), placeholder: hit.definition.name };
         });
       },
       provideRenameEdits(document, position, newName) {
         return guard<vscode.WorkspaceEdit | null>(log, 'rename', null, async () => {
-          const { project, rel, analysis } = await documentContext(service, document);
+          const { project, rel, analysis } = await documentContext(service, document, true);
           if (!project || !analysis) return null;
+          const version = project.version;
+          if (project.analysisVersion !== version) return null;
           const result = planRename(analysis, rel, fromPosition(position), newName);
           if (!result.ok) {
             void vscode.window.showWarningMessage(result.error);
@@ -599,7 +604,7 @@ export function registerProviders(context: vscode.ExtensionContext, log: FxLog, 
           for (const item of result.plan.edits) {
             edit.replace(fileUri(project.rootUri, item.file), toRange(item.range), item.newText);
           }
-          return edit;
+          return project.version === version ? edit : null;
         });
       },
     }),

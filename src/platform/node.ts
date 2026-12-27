@@ -49,11 +49,15 @@ async function startCliPreview(options: CliPreviewOptions): Promise<CliPreviewSe
     return null;
   }
 
-  let stopped = false;
-  const stop = async (): Promise<void> => {
-    if (stopped || child.exitCode !== null || child.killed) return;
-    stopped = true;
-    await new Promise<void>((resolve) => {
+  let exited = false;
+  let stopPromise: Promise<void> | null = null;
+  child.once('exit', () => {
+    exited = true;
+  });
+  const stop = (): Promise<void> => {
+    if (stopPromise) return stopPromise;
+    if (exited || child.exitCode !== null || child.killed) return Promise.resolve();
+    stopPromise = new Promise<void>((resolve) => {
       const timer = setTimeout(() => {
         try {
           child.kill('SIGKILL');
@@ -73,6 +77,7 @@ async function startCliPreview(options: CliPreviewOptions): Promise<CliPreviewSe
         resolve();
       }
     });
+    return stopPromise;
   };
 
   const url = await new Promise<string | null>((resolve) => {
@@ -114,9 +119,10 @@ async function startCliPreview(options: CliPreviewOptions): Promise<CliPreviewSe
     child.once('exit', (code, signal) => {
       if (!settled) {
         options.onLog(`fx dev exited before it printed a URL (${signal ?? code ?? 'unknown'}).`);
-        // Flush a final URL line without a newline.
-        const match = /https?:\/\/[^\s"'<>]+/u.exec(stripAnsi(buffer));
-        finish(match ? match[0] : null);
+        // Keep buffered output for logging, but never treat an early exit as ready.
+        const trailing = stripAnsi(buffer).trim();
+        if (trailing !== '') options.onLog(`fx dev output: ${trailing}`);
+        finish(null);
       }
     });
   });

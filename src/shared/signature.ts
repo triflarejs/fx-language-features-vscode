@@ -95,6 +95,18 @@ export function findCallAt(text: string, position: Position): CallSite | null {
       else if (ch === innerQuote) innerQuote = null;
       continue;
     }
+    if (ch === '/' && text[index + 1] === '/') {
+      const newline = text.indexOf('\n', index + 2);
+      if (newline < 0) break;
+      index = newline;
+      continue;
+    }
+    if (ch === '/' && text[index + 1] === '*') {
+      const close = text.indexOf('*/', index + 2);
+      if (close < 0) break;
+      index = close + 1;
+      continue;
+    }
     if (ch === '"' || ch === "'") {
       innerQuote = ch;
       continue;
