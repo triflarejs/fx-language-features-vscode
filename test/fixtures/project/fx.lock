@@ -1,0 +1,6 @@
+version: 1
+extensions:
+  fixtureTools:
+    source: ./extensions/fixture-tools.js
+    file: extensions/fixture-tools.js
+    sha256: d9b4a4b14ddbc84228748d12ec068ec312fad42b62e6c87d32e40f529721767e

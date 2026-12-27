@@ -1,0 +1,30 @@
+// Stage variables are shared with every sprite.
+let score = 0;
+
+when greenFlag {
+    score = 1;
+}
+
+sprite "Cat" {
+    costumes: {
+        cat: "../assets/cat.svg"
+    };
+
+    let local = 1;
+
+    function add(n) {
+        local += n;
+    }
+
+    returning function doubleScore() {
+        return score * 2;
+    }
+
+    when greenFlag {
+        add(2);
+        fixtureTools.greet("Cat");
+        if (motion.xPosition() < 100) {
+            motion.moveSteps(10);
+        }
+    }
+}
