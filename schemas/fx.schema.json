@@ -1,0 +1,989 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Triflare Fx configuration (fx.yaml)",
+  "description": "Generated from @triflarejs/fx-core metadata. Unknown keys produce an Fx warning (FX710).",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "object",
+      "description": "PenguinMod project settings: name, frame rate, stage size, and runtime options.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Project name shown in the editor and used for the build file name."
+        },
+        "fps": {
+          "type": "number",
+          "description": "Frames per second. The default is 30."
+        },
+        "framerate": {
+          "type": "number",
+          "description": "Old spelling of `project.fps`."
+        },
+        "width": {
+          "type": "number",
+          "description": "Stage width in pixels. The default is 480."
+        },
+        "height": {
+          "type": "number",
+          "description": "Stage height in pixels. The default is 360."
+        },
+        "turbo": {
+          "type": "boolean",
+          "description": "Run scripts as fast as possible when true."
+        },
+        "interpolation": {
+          "type": "boolean",
+          "description": "Smooth motion between frames when true."
+        },
+        "interpolate": {
+          "type": "boolean",
+          "description": "Old spelling. Use `project.interpolation` instead."
+        },
+        "hq": {
+          "type": "boolean",
+          "description": "Turn on high-quality pen rendering when true."
+        },
+        "hqPen": {
+          "type": "boolean",
+          "description": "Old spelling. Use `project.hq` instead."
+        },
+        "runtime": {
+          "type": "object",
+          "description": "Extra PenguinMod runtime settings."
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Legacy list of extension IDs or URLs. Prefer `vendor` and `fx.features`."
+        },
+        "unsandboxed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Extension IDs allowed to run unsandboxed. This needs confirmation before a test or run."
+        }
+      },
+      "additionalProperties": true
+    },
+    "fx": {
+      "type": "object",
+      "description": "Fx settings: version pin, features, lint, security, vendor folder, and libraries.",
+      "properties": {
+        "version": {
+          "type": "string",
+          "description": "The Fx version the project expects, such as \"3.0.0\"."
+        },
+        "vendorDir": {
+          "type": "string",
+          "description": "Folder for vendored extension files and new extension downloads."
+        },
+        "features": {
+          "type": "object",
+          "description": "Turn optional Fx features on and set their options.",
+          "properties": {
+            "json": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object"
+                }
+              ],
+              "description": "Write and read JSON values with object and array syntax."
+            },
+            "partialSprites": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "object"
+                }
+              ],
+              "description": "Add to a sprite from more than one source file."
+            },
+            "run": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Enable run settings in the config."
+                    },
+                    "pattern": {
+                      "type": "string",
+                      "description": "Glob pattern for run files. Default: run/**/*.run.tfx."
+                    },
+                    "seed": {
+                      "type": "number",
+                      "description": "Seed for the run random generator."
+                    },
+                    "timeout": {
+                      "type": "number",
+                      "description": "Wall-clock budget for the whole run in milliseconds."
+                    },
+                    "ticksPerSecond": {
+                      "type": "number",
+                      "description": "Simulated frames per second for runs."
+                    },
+                    "failOnRuntimeError": {
+                      "type": "boolean",
+                      "description": "Fail the run when the VM reports a runtime error."
+                    }
+                  }
+                }
+              ],
+              "description": "Run headless entry points with `fx run`."
+            },
+            "temporaryvariables": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object"
+                }
+              ],
+              "description": "Disposable per-thread and per-run variables."
+            },
+            "tests": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Enable test settings in the config."
+                    },
+                    "pattern": {
+                      "type": "string",
+                      "description": "Glob pattern for test files. Default: test/**/*.test.tfx."
+                    },
+                    "seed": {
+                      "type": "number",
+                      "description": "Seed for the test random generator."
+                    },
+                    "timeout": {
+                      "type": "number",
+                      "description": "Wall-clock timeout for each test in milliseconds."
+                    },
+                    "ticksPerSecond": {
+                      "type": "number",
+                      "description": "Simulated frames per second for tests."
+                    },
+                    "failOnRuntimeError": {
+                      "type": "boolean",
+                      "description": "Fail a test when the VM reports a runtime error."
+                    },
+                    "parallel": {
+                      "type": "boolean",
+                      "description": "Run test files in parallel when supported."
+                    },
+                    "slow": {
+                      "type": "boolean",
+                      "description": "Use slow mode when stepping test time."
+                    }
+                  }
+                }
+              ],
+              "description": "Write project tests and run them with `fx test`."
+            }
+          },
+          "additionalProperties": true
+        },
+        "security": {
+          "type": "object",
+          "description": "Network, filesystem, and extension trust settings. Defaults are strict.",
+          "properties": {
+            "network": {
+              "type": "boolean",
+              "description": "Allow extensions and project code to use the network when true."
+            },
+            "filesystem": {
+              "type": "boolean",
+              "description": "Allow project code to read the host project folder when true."
+            },
+            "extensions": {
+              "type": "string",
+              "enum": [
+                "sandboxed",
+                "unsandboxed"
+              ],
+              "description": "Run untrusted extensions sandboxed or unsandboxed."
+            }
+          },
+          "additionalProperties": true
+        },
+        "lint": {
+          "type": "object",
+          "description": "Lint preset and per-rule levels.",
+          "properties": {
+            "extends": {
+              "type": "string",
+              "enum": [
+                "minimal",
+                "recommended",
+                "strict",
+                "all"
+              ],
+              "description": "Lint preset: minimal, recommended, strict, or all."
+            },
+            "rules": {
+              "type": "object",
+              "description": "Mapping from rule ID to error, warn/warning, or off/none.",
+              "properties": {
+                "FX000": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Parse or project error (error)"
+                },
+                "FX001": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Invalid lint suppression (error)"
+                },
+                "FX002": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Unused lint suppression (warning)"
+                },
+                "FX201": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Undefined variable (error)"
+                },
+                "FX202": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Undefined list (error)"
+                },
+                "FX203": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Read before initialization (error)"
+                },
+                "FX204": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Assignment creates an implicit variable (error)"
+                },
+                "FX205": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Local variable shadows a parameter (warning)"
+                },
+                "FX206": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Local variable shadows a project variable (warning)"
+                },
+                "FX207": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Unused function parameter (warning)"
+                },
+                "FX208": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Unused variable or list (warning)"
+                },
+                "FX209": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Unused function (warning)"
+                },
+                "FX211": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Declarations differ only by case (warning)"
+                },
+                "FX212": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Cloud variable declared outside the stage (error)"
+                },
+                "FX214": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Reserved temporary-variable name (error)"
+                },
+                "FX101": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Unreachable statement (error)"
+                },
+                "FX301": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Infinite loop with no yielding block (warning)"
+                },
+                "FX302": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Statically constant loop condition (warning)"
+                },
+                "FX304": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Constant false or zero loop (warning)"
+                },
+                "FX307": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Return outside a function (error)"
+                },
+                "FX308": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Returning function has a path with no return (error)"
+                },
+                "FX309": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Value returned from a non-returning function (error)"
+                },
+                "FX506": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Warp function contains a yielding operation (warning)"
+                },
+                "FX403": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Condition is always truthy or falsy (warning)"
+                },
+                "FX404": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Division or modulo by statically known zero (error)"
+                },
+                "FX701": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Missing asset (error)"
+                },
+                "FX702": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Unsupported or inefficient asset format (warning)"
+                },
+                "FX703": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Unused asset (warning)"
+                },
+                "FX706": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Mutable or unpinned extension source (warning)"
+                },
+                "FX707": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Stale vendored extension hash (warning)"
+                },
+                "FX708": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Unavailable extension (error)"
+                },
+                "FX709": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Unknown block or extension block (error)"
+                },
+                "FX710": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Unknown config key (warning)"
+                },
+                "FX711": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Deprecated config key (warning)"
+                },
+                "FX712": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Invalid or missing library include (error)"
+                },
+                "FX803": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Partial sprite used without enabling partial sprites (error)"
+                },
+                "FX804": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Partial sprite has no base declaration (warning)"
+                },
+                "FX901": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Excessive nesting (warning)"
+                },
+                "FX902": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Excessive script length (warning)"
+                },
+                "FX908": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warn",
+                    "warning",
+                    "off",
+                    "none"
+                  ],
+                  "description": "Missing documentation for public functions (warning)"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "additionalProperties": true
+        },
+        "libraries": {
+          "description": "Named libraries or paths for `include`.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "tests": {
+          "description": "Old spelling of the `tests` feature settings.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Enable test settings in the config."
+                },
+                "pattern": {
+                  "type": "string",
+                  "description": "Glob pattern for test files. Default: test/**/*.test.tfx."
+                },
+                "seed": {
+                  "type": "number",
+                  "description": "Seed for the test random generator."
+                },
+                "timeout": {
+                  "type": "number",
+                  "description": "Wall-clock timeout for each test in milliseconds."
+                },
+                "ticksPerSecond": {
+                  "type": "number",
+                  "description": "Simulated frames per second for tests."
+                },
+                "failOnRuntimeError": {
+                  "type": "boolean",
+                  "description": "Fail a test when the VM reports a runtime error."
+                },
+                "parallel": {
+                  "type": "boolean",
+                  "description": "Run test files in parallel when supported."
+                },
+                "slow": {
+                  "type": "boolean",
+                  "description": "Use slow mode when stepping test time."
+                }
+              }
+            }
+          ]
+        },
+        "run": {
+          "description": "Old spelling of the `run` feature settings.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Enable run settings in the config."
+                },
+                "pattern": {
+                  "type": "string",
+                  "description": "Glob pattern for run files. Default: run/**/*.run.tfx."
+                },
+                "seed": {
+                  "type": "number",
+                  "description": "Seed for the run random generator."
+                },
+                "timeout": {
+                  "type": "number",
+                  "description": "Wall-clock budget for the whole run in milliseconds."
+                },
+                "ticksPerSecond": {
+                  "type": "number",
+                  "description": "Simulated frames per second for runs."
+                },
+                "failOnRuntimeError": {
+                  "type": "boolean",
+                  "description": "Fail the run when the VM reports a runtime error."
+                }
+              }
+            }
+          ]
+        },
+        "partialSprites": {
+          "type": "boolean",
+          "description": "Old spelling of the `partialSprites` feature setting."
+        }
+      },
+      "additionalProperties": true
+    },
+    "package": {
+      "description": "Old Fx package settings. Fx 3 ignores this block; use the Fx: Package Project command."
+    },
+    "vendor": {
+      "type": "object",
+      "description": "Project extensions and where their source files or URLs live.",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "Remote URL for the extension source."
+              },
+              "source": {
+                "type": "string",
+                "description": "Source for the extension. A URL, file path, or inline text."
+              },
+              "path": {
+                "type": "string",
+                "description": "Project-relative path to the extension source."
+              },
+              "file": {
+                "type": "string",
+                "description": "Project-relative path where the extension file is saved."
+              },
+              "unsandboxed": {
+                "type": "boolean",
+                "description": "Run this extension unsandboxed. This needs confirmation before a test or run."
+              },
+              "volatile": {
+                "type": "boolean",
+                "description": "Reload this extension on each run instead of locking it."
+              },
+              "sandbox": {
+                "type": "string",
+                "description": "Sandbox mode override for this extension."
+              },
+              "name": {
+                "type": "string",
+                "description": "Display name for this extension."
+              }
+            }
+          }
+        ]
+      }
+    },
+    "features": {
+      "type": "object",
+      "description": "Old top-level feature file mapping. Prefer `fx.features`.",
+      "properties": {
+        "json": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ],
+          "description": "Write and read JSON values with object and array syntax."
+        },
+        "partialSprites": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ],
+          "description": "Add to a sprite from more than one source file."
+        },
+        "run": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ],
+          "description": "Run headless entry points with `fx run`."
+        },
+        "temporaryvariables": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ],
+          "description": "Disposable per-thread and per-run variables."
+        },
+        "tests": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ],
+          "description": "Write project tests and run them with `fx test`."
+        }
+      },
+      "additionalProperties": true
+    },
+    "vendorDir": {
+      "type": "string",
+      "description": "Old top-level vendor folder. Prefer `fx.vendorDir`."
+    },
+    "name": {
+      "description": "Legacy top-level key. Prefer `project.name`."
+    },
+    "fps": {
+      "description": "Legacy top-level key. Prefer `project.fps`."
+    },
+    "framerate": {
+      "description": "Legacy top-level key. Prefer `project.framerate`."
+    },
+    "width": {
+      "description": "Legacy top-level key. Prefer `project.width`."
+    },
+    "height": {
+      "description": "Legacy top-level key. Prefer `project.height`."
+    },
+    "turbo": {
+      "description": "Legacy top-level key. Prefer `project.turbo`."
+    },
+    "interpolation": {
+      "description": "Legacy top-level key. Prefer `project.interpolation`."
+    },
+    "interpolate": {
+      "description": "Legacy top-level key. Prefer `project.interpolation`."
+    },
+    "hq": {
+      "description": "Legacy top-level key. Prefer `project.hq`."
+    },
+    "hqPen": {
+      "description": "Legacy top-level key. Prefer `project.hq`."
+    },
+    "runtime": {
+      "description": "Legacy top-level key. Prefer `project.runtime`."
+    },
+    "extensions": {
+      "description": "Legacy top-level key. Prefer `project.extensions`."
+    },
+    "unsandboxed": {
+      "description": "Legacy top-level key. Prefer `project.unsandboxed`."
+    }
+  },
+  "additionalProperties": true,
+  "x-fx-core-meta": {
+    "lintRules": 40,
+    "lintPresets": [
+      "minimal",
+      "recommended",
+      "strict",
+      "all"
+    ],
+    "metaRuleIds": [
+      "FX000",
+      "FX001",
+      "FX002"
+    ]
+  }
+}

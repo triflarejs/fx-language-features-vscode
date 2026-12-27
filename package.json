@@ -1,58 +1,393 @@
 {
-  "name": "{{name}}",
-  "version": "0.0.0",
-  "description": "{{description}}",
-  "keywords": [
-    "typescript",
-    "node",
-    "library",
-    "esm"
-  ],
-  "repository": {
-    "type": "git",
-    "url": "{{repo_url}}.git"
-  },
+  "name": "fx-language-features",
+  "displayName": "Triflare Fx Language Features",
+  "description": "Edit, check, build, test, and run Triflare Fx projects in VS Code.",
+  "version": "1.0.0",
+  "publisher": "triflarejs",
+  "icon": "assets/fx-icon.png",
   "license": "Apache-2.0",
   "author": "Triflare",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/triflarejs/fx-language-features-vscode.git"
+  },
   "type": "module",
   "engines": {
+    "vscode": "^1.150.0",
     "node": ">=26.13.0"
   },
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/node/extension.js",
+  "browser": "./dist/web/extension.js",
+  "activationEvents": [
+    "onLanguage:tfx",
+    "workspaceContains:**/fx.yaml",
+    "workspaceContains:**/fx.yml",
+    "onView:fx.project",
+    "onCommand:fx.check",
+    "onCommand:fx.lint",
+    "onCommand:fx.lint.fixAll",
+    "onCommand:fx.formatProject",
+    "onCommand:fx.build",
+    "onCommand:fx.test.run",
+    "onCommand:fx.test.runFile",
+    "onCommand:fx.run",
+    "onCommand:fx.stop",
+    "onCommand:fx.package",
+    "onCommand:fx.decompile",
+    "onCommand:fx.preview",
+    "onCommand:fx.insertBlock",
+    "onCommand:fx.openConfig",
+    "onCommand:fx.openArchive",
+    "onCommand:fx.refreshProject"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Editing, analysis, check, and safe builds work in untrusted workspaces. Tests and runs that need unsandboxed extensions, network, or filesystem access ask for confirmation first. Desktop CLI preview is disabled in untrusted workspaces."
     },
-    "./package.json": "./package.json"
+    "virtualWorkspaces": {
+      "supported": true
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "tfx",
+        "aliases": [
+          "Fx",
+          "Triflare Fx"
+        ],
+        "extensions": [
+          ".tfx"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "tfx",
+        "scopeName": "source.tfx",
+        "path": "./syntaxes/fx.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "tfx",
+        "path": "./snippets/fx.json"
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": "**/fx.yaml",
+        "url": "./schemas/fx.schema.json"
+      },
+      {
+        "fileMatch": "**/fx.yml",
+        "url": "./schemas/fx.schema.json"
+      }
+    ],
+    "configuration": {
+      "title": "Triflare Fx",
+      "properties": {
+        "fx.preview.useCli": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "On desktop, use an installed `fx` CLI to start a local preview server from **Fx: Open in PenguinMod Editor**. This requires a trusted workspace and never runs in VS Code Web."
+        },
+        "fx.diagnostics.debounceMs": {
+          "type": "number",
+          "default": 400,
+          "minimum": 0,
+          "maximum": 5000,
+          "description": "Delay in milliseconds before a background project check runs after an edit."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "fx.check",
+        "title": "Check Project",
+        "category": "Fx",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "fx.lint",
+        "title": "Lint Project",
+        "category": "Fx"
+      },
+      {
+        "command": "fx.lint.fixAll",
+        "title": "Fix All Lint Issues",
+        "category": "Fx",
+        "icon": "$(wand)"
+      },
+      {
+        "command": "fx.formatProject",
+        "title": "Format Project",
+        "category": "Fx",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "fx.build",
+        "title": "Build Project",
+        "category": "Fx",
+        "icon": "$(package)"
+      },
+      {
+        "command": "fx.test.run",
+        "title": "Run Tests",
+        "category": "Fx",
+        "icon": "$(play)"
+      },
+      {
+        "command": "fx.test.runFile",
+        "title": "Run Test File",
+        "category": "Fx",
+        "icon": "$(play)"
+      },
+      {
+        "command": "fx.run",
+        "title": "Run Headless Run",
+        "category": "Fx",
+        "icon": "$(run)"
+      },
+      {
+        "command": "fx.stop",
+        "title": "Stop Run",
+        "category": "Fx",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "fx.package",
+        "title": "Package Project",
+        "category": "Fx",
+        "icon": "$(archive)"
+      },
+      {
+        "command": "fx.decompile",
+        "title": "Decompile Archive",
+        "category": "Fx",
+        "icon": "$(file-code)"
+      },
+      {
+        "command": "fx.preview",
+        "title": "Open in PenguinMod Editor",
+        "category": "Fx",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "fx.insertBlock",
+        "title": "Insert Block",
+        "category": "Fx",
+        "icon": "$(add)"
+      },
+      {
+        "command": "fx.openConfig",
+        "title": "Open Project Config",
+        "category": "Fx"
+      },
+      {
+        "command": "fx.openArchive",
+        "title": "Open Built Archive",
+        "category": "Fx"
+      },
+      {
+        "command": "fx.refreshProject",
+        "title": "Refresh Project",
+        "category": "Fx",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "fx.check",
+          "when": "resourceExtname == .tfx || resourceFilename == fx.yaml || resourceFilename == fx.yml",
+          "group": "fx@1"
+        },
+        {
+          "command": "fx.formatProject",
+          "when": "resourceExtname == .tfx",
+          "group": "fx@2"
+        },
+        {
+          "command": "fx.test.runFile",
+          "when": "resourceExtname == .tfx && resourcePath =~ /test[\\\\/]/",
+          "group": "fx@3"
+        },
+        {
+          "command": "fx.run",
+          "when": "resourceExtname == .tfx && resourceFilename =~ /\\.run\\.tfx$/",
+          "group": "fx@4"
+        },
+        {
+          "command": "fx.build",
+          "when": "resourceExtname == .tfx || resourceFilename == fx.yaml || resourceFilename == fx.yml",
+          "group": "fx@5"
+        },
+        {
+          "command": "fx.package",
+          "when": "resourceExtname == .tfx || resourceFilename == fx.yaml || resourceFilename == fx.yml",
+          "group": "fx@6"
+        },
+        {
+          "command": "fx.decompile",
+          "when": "resourceExtname == .pmp || resourceExtname == .sb3",
+          "group": "fx@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "fx.check",
+          "when": "editorLangId == tfx",
+          "group": "fx@1"
+        },
+        {
+          "command": "fx.insertBlock",
+          "when": "editorLangId == tfx",
+          "group": "fx@2"
+        },
+        {
+          "command": "fx.test.runFile",
+          "when": "editorLangId == tfx && resourcePath =~ /test[\\\\/]/",
+          "group": "fx@3"
+        },
+        {
+          "command": "fx.run",
+          "when": "editorLangId == tfx && resourceFilename =~ /\\.run\\.tfx$/",
+          "group": "fx@4"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "fx.check",
+          "when": "editorLangId == tfx || resourceFilename == fx.yaml || resourceFilename == fx.yml",
+          "group": "navigation@90"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "fx.check",
+          "when": "view == fx.project",
+          "group": "navigation@1"
+        },
+        {
+          "command": "fx.build",
+          "when": "view == fx.project",
+          "group": "navigation@2"
+        },
+        {
+          "command": "fx.test.run",
+          "when": "view == fx.project",
+          "group": "navigation@3"
+        },
+        {
+          "command": "fx.refreshProject",
+          "when": "view == fx.project",
+          "group": "navigation@4"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "fx.openConfig",
+          "when": "view == fx.project && viewItem == fx.config",
+          "group": "inline"
+        },
+        {
+          "command": "fx.openArchive",
+          "when": "view == fx.project && viewItem == fx.archive",
+          "group": "inline"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "fx.openConfig",
+          "when": "false"
+        },
+        {
+          "command": "fx.openArchive",
+          "when": "false"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "fx",
+          "title": "Triflare Fx",
+          "icon": "./assets/fx-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "fx": [
+        {
+          "id": "fx.project",
+          "name": "Fx Project",
+          "type": "tree"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "fx.project",
+        "contents": "Open a folder with an Fx project to see its files, targets, tests, runs, and status.\n[Open Folder](command:workbench.action.files.openFolder)\nOpen a `.tfx` file or a folder with `fx.yaml` to start. You can create a new folder in the file picker."
+      }
+    ]
   },
   "files": [
     "dist",
+    "assets",
+    "syntaxes",
+    "snippets",
+    "schemas",
+    "language-configuration.json",
     "README.md",
     "LICENSE"
   ],
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node scripts/build.mjs",
+    "package": "npm run build && vsce package --no-dependencies",
+    "generate:schema": "node scripts/generate-schema.mjs",
     "prepublishOnly": "npm run check && npm test && npm run build",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.web.json && tsc -p tsconfig.node.json",
     "test": "rs test",
+    "test:integration:node": "node test/integration/run-node.mjs",
+    "test:integration:web": "node test/integration/run-web.mjs",
+    "test:vscode": "node test/vscode/run.mjs",
     "lint": "rs lint",
     "format": "rs fmt",
     "format:check": "rs fmt --check",
-    "check": "rs check --type-check"
+    "check": "rs check --type-check && tsc -p tsconfig.web.json && tsc -p tsconfig.node.json"
+  },
+  "dependencies": {
+    "@triflarejs/fx-core": "1.2.0",
+    "@triflarejs/libconsole": "^1.1.0",
+    "jszip": "^3.10.2"
   },
   "devDependencies": {
     "@semantic-release/changelog": "^8.0.0",
     "@semantic-release/git": "^12.0.0",
-    "@semantic-release/github": "^13.0.0",
+    "@semantic-release/github": "^13.0.2",
     "@types/node": "^26.6.12",
-    "rstack": "^0.10.2",
-    "semantic-release": "^26.0.2",
-    "typescript": "^7.0.2"
+    "@types/vscode": "^1.150.0",
+    "@vscode/test-cli": "^0.0.16",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "rstack": "^0.10.3",
+    "semantic-release": "^26.0.3",
+    "typescript": "^7.1.2"
   },
   "overrides": {
     "@rstackjs/cli-win32-ia32-msvc": "0.10.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "@vscode/vsce-sign@2.1.1": true
   }
 }

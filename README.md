@@ -1,42 +1,77 @@
 <div align="center">
 
-<!-- Drop an `assets/icon.svg` into the repository and uncomment the line below. -->
-<!-- <p><img src="./assets/icon.svg" alt="{{title}}" width="96" height="96"></p> -->
+<p><img src="./assets/fx-icon.png" alt="Triflare Fx Language Features" width="96" height="96"></p>
 
-# {{title}}
+# Triflare Fx Language Features
 
-![](https://img.shields.io/github/v/release/{{owner}}/{{slug}})
-![](https://img.shields.io/github/issues/{{owner}}/{{slug}})
-![](https://img.shields.io/github/issues-pr/{{owner}}/{{slug}})
-![](https://github.com/{{owner}}/{{slug}}/actions/workflows/ci.yml/badge.svg)
+![](https://img.shields.io/github/v/release/triflarejs/fx-language-features-vscode)
+![](https://img.shields.io/github/issues/triflarejs/fx-language-features-vscode)
+![](https://img.shields.io/github/issues-pr/triflarejs/fx-language-features-vscode)
+![](https://github.com/triflarejs/fx-language-features-vscode/actions/workflows/ci.yml/badge.svg)
 
-_{{description}}_
+_Edit, check, build, test, and run Triflare Fx projects in VS Code._
 
 </div>
 
 ## Why
 
-<!-- Two or three sentences: the problem, who has it, and what this package changes for them. -->
+Triflare Fx projects mix `.tfx` source files, `fx.yaml` settings, tests, run entry points, and extensions. This extension brings the Fx toolchain into VS Code, so you can write code with full language support, see project problems while you edit, and run tests, headless runs, builds, and packaging without leaving the editor.
 
 ## Features
 
-- **Feature:** What it gives the reader, in one line.
-- **Feature:** What it gives the reader, in one line.
-- **Feature:** What it gives the reader, in one line.
+- **Language support:** Syntax highlighting, snippets, completions, hover docs, signature help, parameter inlay hints, semantic highlighting, folding, and document links for `.tfx` files.
+- **Navigation and refactoring:** Go to definition, find references, document and workspace symbols, and rename for project symbols.
+- **Checks and lint:** Automatic project checks fill the Problems panel, with quick fixes and **Fix All Lint Issues**. Config validation and completion cover `fx.yaml` and `fx.yml`.
+- **Formatting:** Format the current `.tfx` file or the whole project.
+- **Tests:** Test Explorer integration, CodeLens buttons to run a test or a run entry, and **Run Tests** / **Run Test File** commands.
+- **Headless runs:** Run entry points from the editor with streamed output, input prompts, and a **Stop Run** command.
+- **Build and package:** Build `.pmp` archives, package them as a zip or an HTML download page, and decompile `.pmp` or `.sb3` archives back to `.tfx`.
+- **Preview:** Build the project and open the PenguinMod editor. On desktop, you can opt in to a local preview server from an installed `fx` CLI.
+- **Project view:** A sidebar shows project status, config, sources, targets, tests, runs, extensions, the last build, and any preview server. The status bar shows error and warning counts.
+- **Desktop and web:** Runs in desktop VS Code and VS Code Web. Editing, checks, and safe builds work in untrusted workspaces; tests and runs that need network, filesystem, or unsandboxed extension access ask for confirmation first.
+
+## Commands
+
+Open the Command Palette and type `Fx:` to find these commands:
+
+| Command                         | What it does                                              |
+| ------------------------------- | --------------------------------------------------------- |
+| `Fx: Check Project`             | Run Fx check and update Problems.                         |
+| `Fx: Lint Project`              | Show lint findings in the Output channel.                 |
+| `Fx: Fix All Lint Issues`       | Apply available lint fixes to project files.              |
+| `Fx: Format Project`            | Format all `.tfx` files in the project.                   |
+| `Fx: Build Project`             | Build the project to `build/<name>.pmp`.                  |
+| `Fx: Run Tests`                 | Run all tests in the project.                             |
+| `Fx: Run Test File`             | Run one test file or one selected test.                   |
+| `Fx: Run Headless Run`          | Run a run entry point and stream its output.              |
+| `Fx: Stop Run`                  | Stop the active test or headless run.                     |
+| `Fx: Package Project`           | Write a `.pmp` archive, or a zip or HTML package.         |
+| `Fx: Decompile Archive`         | Convert a `.pmp` or `.sb3` archive to `.tfx` source.      |
+| `Fx: Open in PenguinMod Editor` | Build the project and open the PenguinMod editor.         |
+| `Fx: Insert Block`              | Pick a block from the block catalog and insert a snippet. |
+| `Fx: Open Project Config`       | Open `fx.yaml` or `fx.yml`.                               |
+| `Fx: Open Built Archive`        | Open the last built archive.                              |
+| `Fx: Refresh Project`           | Rescan the project folder and refresh analysis.           |
+
+## Settings
+
+| Setting                     | Default | Description                                                                                     |
+| --------------------------- | ------- | ----------------------------------------------------------------------------------------------- |
+| `fx.preview.useCli`         | `false` | On desktop, start a local preview server with an installed `fx` CLI. Needs a trusted workspace. |
+| `fx.diagnostics.debounceMs` | `400`   | Delay in milliseconds before a background project check runs after an edit.                     |
 
 ## Install
 
-```sh
-npm install {{name}}
+You must compile the extension yourself:
+
+```
+git clone https://github.com/triflarejs/fx-language-features-vscode.git
+cd fx-language-features-vscode
+npm install
+npm run package
 ```
 
-## Usage
-
-```ts
-import { greet } from '{{name}}';
-
-console.log(greet('world'));
-```
+Then, open VS Code in the project directory, right-click on the packaged VSIX file, then click "Install Extension VSIX."
 
 ## Compatibility
 
@@ -47,11 +82,9 @@ console.log(greet('world'));
 | Bun      | Not supported |
 | CommonJS | Not supported |
 
-The package is ESM only. Types ship with the package.
-
 ## Part of Triflare
 
-{{title}} is part of [Triflare](https://github.com/triflarejs), building TypeScript tools for developers. See the [other products](https://github.com/triflarejs).
+Triflare Fx Language Features is part of [Triflare](https://github.com/triflarejs), building TypeScript tools for developers. See the [other products](https://github.com/triflarejs).
 
 ## Contributing
 

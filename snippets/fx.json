@@ -1,0 +1,133 @@
+{
+  "Stage": {
+    "prefix": "stage",
+    "body": ["stage \"${1:Stage}\" {", "    ${2}", "}"],
+    "description": "Create a stage"
+  },
+  "Sprite": {
+    "prefix": "sprite",
+    "body": ["sprite \"${1:Cat}\" {", "    when greenFlag {", "        ${2}", "    }", "}"],
+    "description": "Create a full sprite with a green flag hat"
+  },
+  "Partial sprite": {
+    "prefix": "partialsprite",
+    "body": ["partial sprite \"${1:Cat}\" {", "    ${2}", "}"],
+    "description": "Extend an existing sprite in another file"
+  },
+  "Function": {
+    "prefix": "fn",
+    "body": ["function ${1:name}(${2}) {", "    ${3}", "}"],
+    "description": "Create a custom function"
+  },
+  "Returning function": {
+    "prefix": "fnreturn",
+    "body": ["function ${1:name}(${2}) returning ${3:number} {", "    return ${4:0};", "}"],
+    "description": "Create a custom reporter function"
+  },
+  "Warp function": {
+    "prefix": "fnwarp",
+    "body": ["function ${1:name}(${2}) warp {", "    ${3}", "}"],
+    "description": "Create a run-without-screen-refresh function"
+  },
+  "When green flag clicked": {
+    "prefix": "whenflag",
+    "body": ["when greenFlag {", "    ${1}", "}"],
+    "description": "Green flag hat block"
+  },
+  "When key pressed": {
+    "prefix": "whenkey",
+    "body": ["when keyPressed(\"${1:space}\") {", "    ${2}", "}"],
+    "description": "Key pressed hat block"
+  },
+  "When I receive": {
+    "prefix": "whenbroadcast",
+    "body": ["when broadcast(\"${1:message}\") {", "    ${2}", "}"],
+    "description": "Broadcast received hat block"
+  },
+  "When clicked": {
+    "prefix": "whenclicked",
+    "body": ["when clicked {", "    ${1}", "}"],
+    "description": "Sprite clicked hat block"
+  },
+  "When start as clone": {
+    "prefix": "whenclone",
+    "body": ["when startAsClone {", "    ${1}", "}"],
+    "description": "Clone start hat block"
+  },
+  "When backdrop switches": {
+    "prefix": "whenbackdrop",
+    "body": ["when backdropSwitches(\"${1:backdrop1}\") {", "    ${2}", "}"],
+    "description": "Backdrop switches hat block"
+  },
+  "When loudness": {
+    "prefix": "whenloudness",
+    "body": ["when loudness > ${1:10} {", "    ${2}", "}"],
+    "description": "Loudness hat block"
+  },
+  "When timer": {
+    "prefix": "whentimer",
+    "body": ["when timer > ${1:1} {", "    ${2}", "}"],
+    "description": "Timer hat block"
+  },
+  "For each item": {
+    "prefix": "foreach",
+    "body": ["for each ${1:item} in ${2:list} {", "    ${3}", "}"],
+    "description": "Loop over a list"
+  },
+  "Repeat": {
+    "prefix": "repeat",
+    "body": ["repeat (${1:10}) {", "    ${2}", "}"],
+    "description": "Repeat a number of times"
+  },
+  "If": {
+    "prefix": "if",
+    "body": ["if (${1:condition}) {", "    ${2}", "}"],
+    "description": "Conditional block"
+  },
+  "If else": {
+    "prefix": "ifelse",
+    "body": ["if (${1:condition}) {", "    ${2}", "} else {", "    ${3}", "}"],
+    "description": "If-else block"
+  },
+  "Variable": {
+    "prefix": "let",
+    "body": ["let ${1:name} = ${2:0};"],
+    "description": "Declare a variable"
+  },
+  "List": {
+    "prefix": "list",
+    "body": ["list ${1:items} = [${2}];"],
+    "description": "Declare a list"
+  },
+  "Test": {
+    "prefix": "test",
+    "body": [
+      "test \"${1:name}\" {",
+      "    start();",
+      "    ${2}",
+      "    expect ${3:state.variable(\"score\") == 0};",
+      "}"
+    ],
+    "description": "Create a test"
+  },
+  "Expect": {
+    "prefix": "expect",
+    "body": ["expect ${1:state.variable(\"score\") == ${2:0}};"],
+    "description": "Add a test expectation"
+  },
+  "Start test": {
+    "prefix": "start",
+    "body": ["start();", "step(${1:1});"],
+    "description": "Start the project and advance ticks"
+  },
+  "Run entry": {
+    "prefix": "run",
+    "body": ["function main() {", "    ${1:run.print(\"hello\");}", "}"],
+    "description": "Create a run entry point"
+  },
+  "Include": {
+    "prefix": "include",
+    "body": ["include \"${1:lib/helpers.tfx}\";"],
+    "description": "Include another source file"
+  }
+}

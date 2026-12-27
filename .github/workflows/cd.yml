@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       skip: ${{ steps.tokens.outputs.skip }}
+      marketplace: ${{ steps.publish.outputs.marketplace }}
+      ovsx: ${{ steps.publish.outputs.ovsx }}
     steps:
       - name: Check release token
         id: tokens
@@ -32,6 +34,25 @@ jobs:
             echo "::notice::RELEASE_TOKEN is not set; skipping Continuous Delivery."
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check publish tokens
+        id: publish
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -n "$VSCE_PAT" ]; then
+            echo "marketplace=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "marketplace=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::VSCE_PAT is not set; skipping VS Code Marketplace publishing."
+          fi
+          if [ -n "$OVSX_PAT" ]; then
+            echo "ovsx=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ovsx=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::OVSX_PAT is not set; skipping Open VSX publishing."
           fi
 
   release:
@@ -69,10 +90,51 @@ jobs:
           fi
 
       - name: Release
+        id: release
         if: steps.placeholders.outputs.skip != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: node scripts/release.mjs
+        run: |
+          set -euo pipefail
+          node scripts/release.mjs
+          tag="$(git tag --points-at HEAD --list 'v*' | head -n 1)"
+          if [ -z "$tag" ]; then
+            echo "::notice::No release was created; skipping Marketplace and Open VSX publishing."
+            exit 0
+          fi
+          version="${tag#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          case "$version" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: Package extension
+        id: package
+        if: steps.release.outputs.version != '' && ((needs.preflight.outputs.marketplace == 'true' && steps.release.outputs.prerelease != 'true') || needs.preflight.outputs.ovsx == 'true')
+        env:
+          PRERELEASE: ${{ steps.release.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if [ "$PRERELEASE" = "true" ]; then
+            npm run package -- --pre-release
+          else
+            npm run package
+          fi
+          vsix="$(ls fx-language-features-*.vsix | head -n 1)"
+          echo "vsix=$vsix" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to VS Code Marketplace
+        if: steps.package.outputs.vsix != '' && needs.preflight.outputs.marketplace == 'true' && steps.release.outputs.prerelease != 'true'
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npx vsce publish --packagePath "${{ steps.package.outputs.vsix }}" --skip-duplicate
+
+      - name: Publish to Open VSX
+        if: steps.package.outputs.vsix != '' && needs.preflight.outputs.ovsx == 'true'
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx --yes ovsx@1.5.0 publish --packagePath "${{ steps.package.outputs.vsix }}" --skip-duplicate
 
   sync-down:
     needs: release

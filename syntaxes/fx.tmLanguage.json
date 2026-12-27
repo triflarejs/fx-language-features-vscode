@@ -1,0 +1,137 @@
+{
+  "name": "Fx",
+  "scopeName": "source.tfx",
+  "fileTypes": ["tfx"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#keywords" },
+    { "include": "#constants" },
+    { "include": "#declarations" },
+    { "include": "#calls" },
+    { "include": "#operators" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.double-slash.tfx", "match": "//.*$" },
+        { "name": "comment.block.tfx", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.tfx",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            { "name": "constant.character.escape.tfx", "match": "\\\\." },
+            { "name": "constant.other.placeholder.tfx", "match": "\\{\\{[^}]*\\}\\}" }
+          ]
+        },
+        {
+          "name": "string.quoted.single.tfx",
+          "begin": "'",
+          "end": "'",
+          "patterns": [{ "name": "constant.character.escape.tfx", "match": "\\\\." }]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.tfx",
+          "match": "\\b0[xX][0-9a-fA-F]+\\b"
+        },
+        {
+          "name": "constant.numeric.tfx",
+          "match": "\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.tfx",
+          "match": "\\b(?:if|else|for|each|in|while|until|repeat|return|break|continue|match|case|default)\\b"
+        },
+        {
+          "name": "keyword.other.tfx",
+          "match": "\\b(?:let|list|function|returning|warp|sprite|partial|stage|when|test|run|include|expect|start|step|as)\\b"
+        },
+        {
+          "name": "storage.type.tfx",
+          "match": "\\b(?:number|string|boolean|list|color|angle|any|void)\\b"
+        },
+        {
+          "name": "keyword.operator.thread.tfx",
+          "match": "\\b(?:greenFlag|clicked|startAsClone|keyPressed|backdropSwitches|loudness|timer|broadcast)\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        { "name": "constant.language.tfx", "match": "\\b(?:true|false|null|NaN|Infinity)\\b" },
+        { "name": "constant.language.color.tfx", "match": "#[0-9a-fA-F]{6}\\b" }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "name": "entity.name.type.sprite.tfx",
+          "match": "\\b(sprite|stage)\\s+(\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')"
+        },
+        {
+          "name": "entity.name.function.tfx",
+          "match": "\\b(function)\\s+([A-Za-z_][A-Za-z0-9_]*)"
+        },
+        {
+          "name": "variable.other.tfx",
+          "match": "\\b(let|list)\\s+([A-Za-z_][A-Za-z0-9_]*)"
+        },
+        {
+          "name": "entity.name.tag.test.tfx",
+          "match": "\\b(test)\\s+(\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')"
+        }
+      ]
+    },
+    "calls": {
+      "patterns": [
+        {
+          "name": "support.function.block.tfx",
+          "match": "\\b(?:motion|looks|sound|events|control|sensing|operators|variables|lists|pen|music|video|text2speech|translate|makeyMakey|microbit|ev3|boost|wedo2|gdxfor|videoSensing|extension|state|run)\\.[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()"
+        },
+        {
+          "name": "support.function.namespace.tfx",
+          "match": "\\b(?:motion|looks|sound|events|control|sensing|operators|variables|lists|pen|music|video|text2speech|translate|state|run)\\.[A-Za-z_][A-Za-z0-9_]*\\b"
+        },
+        {
+          "name": "entity.name.function.call.tfx",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.tfx",
+          "match": "==|!=|<=|>=|\\+=|-=|\\*=|/=|%=|&&|\\|\\||=>|->|[+\\-*/%=<>!&|?:]"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.separator.tfx",
+          "match": "[.,;:]"
+        },
+        {
+          "name": "punctuation.bracket.tfx",
+          "match": "[{}()\\[\\]]"
+        }
+      ]
+    }
+  }
+}
