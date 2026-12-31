@@ -75,8 +75,8 @@ export function inlayHintsForText(
     let probe = index;
     while (probe < text.length && /\s/.test(text[probe] ?? '')) probe += 1;
     if (text[probe] !== '(') continue;
-    // A declaration such as `function add(n)` is not a call.
-    if (/\bfunction\s+$/u.test(text.slice(Math.max(0, start - 24), start))) continue;
+    // Declarations such as `function add(n)` and `fake Cat.greet(name)` are not calls.
+    if (/\b(?:function|fake)\s+$/u.test(text.slice(Math.max(0, start - 24), start))) continue;
     const params = parameterNamesForCall(name, analysis, catalog);
     if (params.length === 0) continue;
     // Only suggest hints for blocks/functions, not language constructs like `if` or `while`.

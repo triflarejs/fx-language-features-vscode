@@ -157,6 +157,8 @@ export interface FailureMessageData {
   message: string;
   expected?: string;
   received?: string;
+  generated?: string;
+  seed?: number;
   location: string | null;
 }
 
@@ -171,6 +173,18 @@ export function formatTestFailure(outcome: TestOutcomeData): FailureMessageData 
     result.received = formatValue(error.received);
     lines.push(`Expected: ${result.expected}`);
     lines.push(`Received: ${result.received}`);
+  }
+  const generated = Array.isArray(outcome.generated) ? outcome.generated : [];
+  const generatedCount = typeof outcome.generatedCount === 'number' ? outcome.generatedCount : generated.length;
+  if (generated.length > 0 || generatedCount > 0) {
+    result.generated = generated.map(formatValue).join(', ');
+    const countLabel = generatedCount > generated.length ? ` (last ${generated.length} of ${generatedCount})` : '';
+    lines.push(`Generated values${countLabel}: ${result.generated}`);
+  }
+  if (typeof outcome.seed === 'number' && Number.isFinite(outcome.seed)) {
+    result.seed = outcome.seed;
+    const version = outcome.generatorVersion ? ` (${outcome.generatorVersion})` : '';
+    lines.push(`Replay this test with seed ${outcome.seed}${version}.`);
   }
   const location = failureLocation(outcome);
   if (location.range) {
@@ -196,13 +210,17 @@ export interface MappedTestOutcome {
   message: string;
   output: string;
   location: FailureLocationData;
+  seed?: number;
+  generatorVersion?: string;
+  generated?: unknown[];
+  generatedCount?: number;
 }
 
 export function mapTestOutcome(outcome: TestOutcomeData): MappedTestOutcome {
   const status = mapTestStatus(outcome.status);
   const failure = status === 'failed' || status === 'error' ? formatTestFailure(outcome) : null;
   const outputLines = outcome.prints ?? [];
-  return {
+  const mapped: MappedTestOutcome = {
     file: outcome.file,
     name: outcome.name,
     status,
@@ -211,6 +229,11 @@ export function mapTestOutcome(outcome: TestOutcomeData): MappedTestOutcome {
     output: crlfLines(outputLines),
     location: failureLocation(outcome),
   };
+  if (typeof outcome.seed === 'number') mapped.seed = outcome.seed;
+  if (typeof outcome.generatorVersion === 'string') mapped.generatorVersion = outcome.generatorVersion;
+  if (Array.isArray(outcome.generated)) mapped.generated = outcome.generated;
+  if (typeof outcome.generatedCount === 'number') mapped.generatedCount = outcome.generatedCount;
+  return mapped;
 }
 
 export function reportTests(report: TestReportData | null | undefined): TestOutcomeData[] {
