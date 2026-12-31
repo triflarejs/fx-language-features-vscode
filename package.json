@@ -365,7 +365,7 @@
     "check": "rs check --type-check && tsc -p tsconfig.web.json && tsc -p tsconfig.node.json"
   },
   "dependencies": {
-    "@triflarejs/fx-core": "1.2.0",
+    "@triflarejs/fx-core": "2.0.0",
     "@triflarejs/libconsole": "^1.1.0",
     "jszip": "^3.10.2"
   },
