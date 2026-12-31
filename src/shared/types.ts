@@ -101,6 +101,11 @@ export interface TestOutcomeData {
   };
   prints?: string[];
   prompts?: unknown[];
+  ticks?: number;
+  seed?: number;
+  generatorVersion?: string;
+  generated?: unknown[];
+  generatedCount?: number;
 }
 
 export interface TestReportData {
@@ -112,6 +117,9 @@ export interface TestReportData {
   diagnostics?: Array<{ file?: string | null; message?: string; [key: string]: unknown }>;
   durationMs?: number;
   version?: string;
+  seed?: number;
+  generatorVersion?: string;
+  startTime?: string;
 }
 
 export interface RunEventData {

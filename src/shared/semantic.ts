@@ -48,12 +48,21 @@ const KEYWORDS = new Set([
   'repeat',
   'for',
   'return',
+  'match',
+  'case',
+  'defer',
+  'fake',
+  'with',
+  'seed',
+  'returns',
   'true',
   'false',
   'null',
   'and',
   'or',
 ]);
+
+const BUILTIN_NAMESPACES = new Set(['state', 'run', 'generate']);
 
 const OPERATORS = new Set([
   '+',
@@ -70,6 +79,7 @@ const OPERATORS = new Set([
   '>=',
   '&&',
   '||',
+  '??',
   '!',
   '+=',
   '-=',
@@ -168,7 +178,7 @@ export function semanticTokensForText(
     if (token.type === 'ident' && next?.value === '.' && afterNext?.type === 'ident') {
       const dotted = `${token.value}.${afterNext.value}`;
       const entry = catalog?.[dotted] ?? catalogEntry(dotted);
-      if (entry || token.value === 'state' || token.value === 'run') {
+      if (entry || BUILTIN_NAMESPACES.has(token.value)) {
         result.push({ line, character, length, tokenType: 'namespace', modifiers: ['defaultLibrary'] });
         const methodLine = afterNext.line - 1;
         const methodCharacter = afterNext.column - 1;
@@ -184,7 +194,7 @@ export function semanticTokensForText(
         continue;
       }
     }
-    if (token.value === 'state' || token.value === 'run') {
+    if (BUILTIN_NAMESPACES.has(token.value)) {
       result.push({ line, character, length, tokenType: 'namespace', modifiers: ['defaultLibrary'] });
       continue;
     }

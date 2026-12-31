@@ -52,6 +52,13 @@ const KEYWORDS = [
   'repeat',
   'for',
   'return',
+  'match',
+  'case',
+  'defer',
+  'fake',
+  'with',
+  'seed',
+  'returns',
   'true',
   'false',
   'null',
@@ -136,6 +143,25 @@ const VALUE_SNIPPETS: Array<{
     snippet: 'repeat (${1:times}) {\n    $0\n}',
   },
   { label: 'test (snippet)', filterText: 'test', detail: 'test block', snippet: 'test "${1:name}" {\n    $0\n}' },
+  {
+    label: 'test with seed (snippet)',
+    filterText: 'testseed',
+    detail: 'test block with seed',
+    snippet: 'test "${1:name}" with seed ${2:42} {\n    $0\n}',
+  },
+  {
+    label: 'match (snippet)',
+    filterText: 'match',
+    detail: 'match block',
+    snippet: 'match ${1:value} {\n    case ${2:label} {\n        $0\n    }\n}',
+  },
+  { label: 'defer (snippet)', filterText: 'defer', detail: 'deferred cleanup', snippet: 'defer {\n    $0\n}' },
+  {
+    label: 'fake (snippet)',
+    filterText: 'fake',
+    detail: 'test fake declaration',
+    snippet: 'fake ${1:Cat.greet}(${2:args}) returns ${3:0};$0',
+  },
   { label: 'expect (snippet)', filterText: 'expect', detail: 'test expectation', snippet: 'expect ${1:condition};$0' },
   { label: 'include (snippet)', filterText: 'include', detail: 'include file', snippet: 'include "${1:path}";$0' },
 ];
@@ -159,6 +185,36 @@ const STATE_MEMBERS: Array<{ label: string; snippet: string; documentation: stri
   },
   { label: 'errors', snippet: 'errors()', documentation: 'Runtime errors captured by this test.' },
   { label: 'ticks', snippet: 'ticks()', documentation: 'Frames stepped so far.' },
+  {
+    label: 'calls',
+    snippet: 'calls("${1:name}")',
+    documentation: 'Recorded argument arrays for a test fake.',
+  },
+  {
+    label: 'callCount',
+    snippet: 'callCount("${1:name}")',
+    documentation: 'Number of calls recorded for a test fake.',
+  },
+];
+
+const GENERATE_MEMBERS: Array<{ label: string; snippet: string; documentation: string }> = [
+  {
+    label: 'integer',
+    snippet: 'integer(${1:min}, ${2:max})',
+    documentation: 'Deterministic integer in the inclusive range.',
+  },
+  {
+    label: 'number',
+    snippet: 'number(${1:min}, ${2:max})',
+    documentation: 'Deterministic floating-point number between min and max.',
+  },
+  {
+    label: 'string',
+    snippet: 'string(${1:minLength}, ${2:maxLength})',
+    documentation: 'Deterministic string with an inclusive length range.',
+  },
+  { label: 'boolean', snippet: 'boolean()', documentation: 'Deterministic true or false value.' },
+  { label: 'pick', snippet: 'pick(${1:values})', documentation: 'Deterministic item from a non-empty array.' },
 ];
 
 const RUN_MEMBERS: Array<{ label: string; snippet: string; documentation: string }> = [
@@ -196,6 +252,16 @@ const STATE_QUERY_SNIPPETS: Array<{ label: string; snippet: string }> = [
   { label: 'state.broadcasted', snippet: 'state.broadcasted("${1:name}")' },
   { label: 'state.errors', snippet: 'state.errors()' },
   { label: 'state.ticks', snippet: 'state.ticks()' },
+  { label: 'state.calls', snippet: 'state.calls("${1:name}")' },
+  { label: 'state.callCount', snippet: 'state.callCount("${1:name}")' },
+];
+
+const GENERATE_SNIPPETS: Array<{ label: string; snippet: string }> = [
+  { label: 'generate.integer', snippet: 'generate.integer(${1:1}, ${2:10})' },
+  { label: 'generate.number', snippet: 'generate.number(${1:0}, ${2:1})' },
+  { label: 'generate.string', snippet: 'generate.string(${1:1}, ${2:8})' },
+  { label: 'generate.boolean', snippet: 'generate.boolean()' },
+  { label: 'generate.pick', snippet: 'generate.pick([${1:values}])' },
 ];
 
 const RUN_SNIPPETS: Array<{ label: string; snippet: string }> = [
@@ -435,6 +501,15 @@ function resolveEntry(name: string, options: CompletionOptions): CatalogEntry | 
   return catalogEntry(name);
 }
 
+function fakeNames(fileText: string): string[] {
+  const names = new Set<string>();
+  for (const line of fileText.split(/\r?\n/u)) {
+    const match = /^\s*fake\s+([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\(/u.exec(line);
+    if (match?.[1]) names.add(match[1]);
+  }
+  return [...names].sort((left, right) => left.localeCompare(right));
+}
+
 function symbolNames(analysis: ProjectAnalysis | null | undefined, kinds: readonly string[]): string[] {
   if (!analysis) return [];
   const names = new Set<string>();
@@ -469,6 +544,20 @@ function buildMemberItems(context: CompletionContext, options: CompletionOptions
         label: member.label,
         kind: 'method',
         detail: 'run command',
+        documentation: member.documentation,
+        insertText: member.snippet,
+        isSnippet: true,
+      });
+    }
+    return items;
+  }
+  if (object === 'generate') {
+    for (const member of GENERATE_MEMBERS) {
+      items.push({
+        ...base,
+        label: member.label,
+        kind: 'method',
+        detail: 'test generator',
         documentation: member.documentation,
         insertText: member.snippet,
         isSnippet: true,
@@ -516,6 +605,10 @@ function buildCallArgItems(context: CompletionContext, options: CompletionOption
   }
   if (callName === 'state.sprite') {
     for (const name of symbolNames(options.analysis, ['sprite'])) addValue(name, 'sprite');
+    return items;
+  }
+  if (callName === 'state.calls' || callName === 'state.callCount') {
+    for (const name of fakeNames(options.fileText ?? '')) addValue(name, 'fake');
     return items;
   }
   const entry = resolveEntry(callName, options);
@@ -609,6 +702,25 @@ function buildIdentifierItems(context: CompletionContext, options: CompletionOpt
         isSnippet: true,
       });
     }
+    for (const snippet of GENERATE_SNIPPETS) {
+      items.push({
+        ...base,
+        label: snippet.label,
+        filterText: snippet.label,
+        kind: 'function',
+        detail: 'test generator',
+        insertText: snippet.snippet,
+        isSnippet: true,
+      });
+    }
+    items.push({
+      ...base,
+      label: 'generate',
+      filterText: 'generate',
+      kind: 'namespace',
+      detail: 'test generator',
+      insertText: 'generate.',
+    });
     items.push({
       ...base,
       label: 'expect',

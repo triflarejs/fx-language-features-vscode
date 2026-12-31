@@ -62,6 +62,14 @@ const BUILTIN_HOVERS: Readonly<Record<string, string>> = {
   'state.broadcasted': '**state.broadcasted(name)** — true when the test sent that broadcast.',
   'state.errors': '**state.errors()** — runtime errors captured by the test.',
   'state.ticks': '**state.ticks()** — frames stepped so far.',
+  'state.calls': '**state.calls(name)** — recorded argument arrays for a test fake.',
+  'state.callCount': '**state.callCount(name)** — number of calls recorded for a test fake.',
+  'generate.integer': '**generate.integer(min, max)** — deterministic integer in the inclusive range.',
+  'generate.number': '**generate.number(min, max)** — deterministic floating-point number between min and max.',
+  'generate.string':
+    '**generate.string(minLength, maxLength, alphabet?)** — deterministic string with an inclusive length range.',
+  'generate.boolean': '**generate.boolean()** — deterministic true or false value.',
+  'generate.pick': '**generate.pick(values)** — deterministic item from a non-empty array.',
   'run.print': '**run.print(text)** — print a line to the run output.',
   'run.warn': '**run.warn(text)** — print a warning. It does not fail the run.',
   'run.error': '**run.error(text)** — record an error and fail the run.',
@@ -202,6 +210,9 @@ function builtinHover(name: string): string | null {
   if (name.startsWith('run.')) {
     return `**${name}** — run command. [Fx docs](https://triflarejs.github.io/fx/)`;
   }
+  if (name.startsWith('generate.')) {
+    return `**${name}** — test generator. [Fx docs](https://triflarejs.github.io/fx/)`;
+  }
   return null;
 }
 
@@ -277,7 +288,7 @@ function fallbackTestDeclarations(text: string): Array<{ name: string; line: num
   const lines = text.split(/\r?\n/);
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? '';
-    const match = /^\s*test\s+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/u.exec(line);
+    const match = /^\s*test\s+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')(?:\s+with\s+seed\s+-?\d+)?/u.exec(line);
     if (!match) continue;
     const raw = match[1] ?? '';
     const name = raw.slice(1, -1).replace(/\\(.)/gu, '$1');

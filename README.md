@@ -19,11 +19,11 @@ Triflare Fx projects mix `.tfx` source files, `fx.yaml` settings, tests, run ent
 
 ## Features
 
-- **Language support:** Syntax highlighting, snippets, completions, hover docs, signature help, parameter inlay hints, semantic highlighting, folding, and document links for `.tfx` files.
+- **Language support:** Syntax highlighting, snippets, completions, hover docs, signature help, parameter inlay hints, semantic highlighting, folding, and document links for `.tfx` files. Covers `??` defaults, `match`, `defer`, and test-language `fake` declarations.
 - **Navigation and refactoring:** Go to definition, find references, document and workspace symbols, and rename for project symbols.
 - **Checks and lint:** Automatic project checks fill the Problems panel, with quick fixes and **Fix All Lint Issues**. Config validation and completion cover `fx.yaml` and `fx.yml`.
 - **Formatting:** Format the current `.tfx` file or the whole project.
-- **Tests:** Test Explorer integration, CodeLens buttons to run a test or a run entry, and **Run Tests** / **Run Test File** commands.
+- **Tests:** Test Explorer integration, CodeLens buttons to run a test or a run entry, and **Run Tests** / **Run Test File** commands. Supports test fakes with `state.calls` and `state.callCount`, per-test seeds with `with seed`, and `generate.*` inputs. Failure messages include generated values and a replay seed.
 - **Headless runs:** Run entry points from the editor with streamed output, input prompts, and a **Stop Run** command.
 - **Build and package:** Build `.pmp` archives, package them as a zip or an HTML download page, and decompile `.pmp` or `.sb3` archives back to `.tfx`.
 - **Preview:** Build the project and open the PenguinMod editor. On desktop, you can opt in to a local preview server from an installed `fx` CLI.

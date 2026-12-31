@@ -55,7 +55,7 @@
       "patterns": [
         {
           "name": "keyword.control.tfx",
-          "match": "\\b(?:if|else|for|each|in|while|until|repeat|return|break|continue|match|case|default)\\b"
+          "match": "\\b(?:if|else|for|each|in|while|until|repeat|return|break|continue|match|case|defer|fake|with|seed|returns)\\b"
         },
         {
           "name": "keyword.other.tfx",
@@ -101,11 +101,11 @@
       "patterns": [
         {
           "name": "support.function.block.tfx",
-          "match": "\\b(?:motion|looks|sound|events|control|sensing|operators|variables|lists|pen|music|video|text2speech|translate|makeyMakey|microbit|ev3|boost|wedo2|gdxfor|videoSensing|extension|state|run)\\.[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()"
+          "match": "\\b(?:motion|looks|sound|events|control|sensing|operators|variables|lists|pen|music|video|text2speech|translate|makeyMakey|microbit|ev3|boost|wedo2|gdxfor|videoSensing|extension|state|run|generate)\\.[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()"
         },
         {
           "name": "support.function.namespace.tfx",
-          "match": "\\b(?:motion|looks|sound|events|control|sensing|operators|variables|lists|pen|music|video|text2speech|translate|state|run)\\.[A-Za-z_][A-Za-z0-9_]*\\b"
+          "match": "\\b(?:motion|looks|sound|events|control|sensing|operators|variables|lists|pen|music|video|text2speech|translate|state|run|generate)\\.[A-Za-z_][A-Za-z0-9_]*\\b"
         },
         {
           "name": "entity.name.function.call.tfx",
@@ -117,7 +117,7 @@
       "patterns": [
         {
           "name": "keyword.operator.tfx",
-          "match": "==|!=|<=|>=|\\+=|-=|\\*=|/=|%=|&&|\\|\\||=>|->|[+\\-*/%=<>!&|?:]"
+          "match": "==|!=|<=|>=|\\+=|-=|\\*=|/=|%=|&&|\\|\\||\\?\\?|=>|->|[+\\-*/%=<>!&|?:]"
         }
       ]
     },

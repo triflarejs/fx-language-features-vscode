@@ -112,6 +112,11 @@ function outcomeFromEvent(event: Record<string, unknown>): TestOutcomeData | nul
     outcome.error = event.error as NonNullable<TestOutcomeData['error']>;
   }
   if (Array.isArray(event.prints)) outcome.prints = event.prints.map((line) => String(line));
+  if (typeof event.ticks === 'number') outcome.ticks = event.ticks;
+  if (typeof event.seed === 'number') outcome.seed = event.seed;
+  if (typeof event.generatorVersion === 'string') outcome.generatorVersion = event.generatorVersion;
+  if (Array.isArray(event.generated)) outcome.generated = Array.from(event.generated as unknown[]);
+  if (typeof event.generatedCount === 'number') outcome.generatedCount = event.generatedCount;
   return outcome;
 }
 

@@ -161,6 +161,55 @@ test('completion context detects members, strings, and identifiers', () => {
   assert.ok(allKeys.includes('ArrowUp') === false);
 });
 
+test('language support covers 2.0 defaults, match, defer, fakes, seeds, and generators', () => {
+  const text = `let label = title ?? "Untitled";
+
+sprite "Cat" {
+    function greet(name) {
+        defer { motion.moveSteps(1); }
+        match name {
+            case "Ada" { return "Hi Ada"; }
+            else { return "Hi"; }
+        }
+    }
+}
+
+fake Cat.greet(name) returns "Fake ";
+
+test "seeded" with seed 42 {
+    expect Cat.greet("Ada") == "Fake ";
+    expect state.calls("Cat.greet").length >= 0;
+    expect state.callCount("Cat.greet") == 1;
+    expect generate.integer(1, 5) >= 1;
+}
+`;
+  const tokens = semanticTokensForText(text, 'test/seed.test.tfx', null);
+  const lines = text.split('\n');
+  const textOf = (token: { line: number; character: number; length: number }) =>
+    (lines[token.line] ?? '').slice(token.character, token.character + token.length);
+  assert.ok(tokens.some((token) => token.tokenType === 'operator' && textOf(token) === '??'));
+  assert.ok(tokens.some((token) => token.tokenType === 'keyword' && textOf(token) === 'match'));
+  assert.ok(tokens.some((token) => token.tokenType === 'keyword' && textOf(token) === 'defer'));
+  assert.ok(tokens.some((token) => token.tokenType === 'keyword' && textOf(token) === 'fake'));
+  assert.ok(tokens.some((token) => token.tokenType === 'keyword' && textOf(token) === 'seed'));
+  assert.ok(tokens.some((token) => token.tokenType === 'namespace' && textOf(token) === 'generate'));
+
+  const keywords = completionItems('de', { line: 0, character: 2 }).items.map((item) => item.label);
+  assert.ok(keywords.includes('defer'));
+  const generateItems = completionItems('generate.', { line: 0, character: 9 }).items.map((item) => item.label);
+  assert.ok(generateItems.includes('integer'));
+  assert.ok(generateItems.includes('pick'));
+  const stateItems = completionItems('state.', { line: 0, character: 6 }).items.map((item) => item.label);
+  assert.ok(stateItems.includes('calls'));
+  assert.ok(stateItems.includes('callCount'));
+  const fakeItems = completionItems('state.calls("Cat.', { line: 0, character: 16 }, { fileText: text }).items;
+  assert.ok(fakeItems.some((item) => item.label === 'Cat.greet'));
+
+  const signature = signatureHelpAt('generate.integer(1, ', { line: 0, character: 20 });
+  assert.equal(signature?.label, 'generate.integer(min, max)');
+  assert.equal(signature?.activeParameter, 1);
+});
+
 test('completion offers visible symbols, keywords, test actions, and run commands', () => {
   const mainText = files[1]?.text ?? '';
   const insideFunction = completionItems(
@@ -545,6 +594,17 @@ test('test discovery keeps duplicate names apart and maps failures', () => {
   assert.deepEqual(locationWithoutFx.range?.start, { line: 2, character: 1 });
   const formatted = formatTestFailure({ ...outcome, status: 'error', error: { message: 'boom' } });
   assert.equal(formatted.message, 'boom');
+  const seeded = formatTestFailure({
+    ...outcome,
+    seed: 7,
+    generatorVersion: 'mulberry32-v1',
+    generated: [5],
+    generatedCount: 3,
+  });
+  assert.equal(seeded.seed, 7);
+  assert.equal(seeded.generated, '5');
+  assert.ok(seeded.message.includes('Generated values (last 1 of 3): 5'));
+  assert.ok(seeded.message.includes('Replay this test with seed 7 (mulberry32-v1).'));
   assert.equal(crlfLines(['a', 'b\nc']), 'a\r\nb c\r\n');
   assert.equal(
     reportTests({
