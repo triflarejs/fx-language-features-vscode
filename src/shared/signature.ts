@@ -145,6 +145,19 @@ export interface SignatureData {
   activeParameter: number;
 }
 
+const BUILTIN_SIGNATURES: Readonly<Record<string, { label: string; parameters: string[] }>> = {
+  'state.calls': { label: 'state.calls(name)', parameters: ['name'] },
+  'state.callCount': { label: 'state.callCount(name)', parameters: ['name'] },
+  'generate.integer': { label: 'generate.integer(min, max)', parameters: ['min', 'max'] },
+  'generate.number': { label: 'generate.number(min, max)', parameters: ['min', 'max'] },
+  'generate.string': {
+    label: 'generate.string(minLength, maxLength, alphabet)',
+    parameters: ['minLength', 'maxLength', 'alphabet'],
+  },
+  'generate.boolean': { label: 'generate.boolean()', parameters: [] },
+  'generate.pick': { label: 'generate.pick(values)', parameters: ['values'] },
+};
+
 /** Signature for a catalog call or a user function. */
 export function signatureForCall(
   name: string,
@@ -157,6 +170,14 @@ export function signatureForCall(
     return {
       label: catalog.label,
       parameters: catalog.parameters,
+      activeParameter: 0,
+    };
+  }
+  const builtin = BUILTIN_SIGNATURES[name];
+  if (builtin) {
+    return {
+      label: builtin.label,
+      parameters: builtin.parameters.map((label) => ({ label, documentation: `argument of ${name}` })),
       activeParameter: 0,
     };
   }

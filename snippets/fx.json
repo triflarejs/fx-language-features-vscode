@@ -110,6 +110,46 @@
     ],
     "description": "Create a test"
   },
+  "Test with seed": {
+    "prefix": "testseed",
+    "body": [
+      "test \"${1:name}\" with seed ${2:42} {",
+      "    start();",
+      "    ${3}",
+      "    expect ${4:state.variable(\"score\") == 0};",
+      "}"
+    ],
+    "description": "Create a test with a fixed random seed"
+  },
+  "Fake": {
+    "prefix": "fake",
+    "body": ["fake ${1:Cat.greet}(${2:args}) returns ${3:0};"],
+    "description": "Replace a custom block or catalog block in tests"
+  },
+  "Generate value": {
+    "prefix": "generate",
+    "body": ["generate.integer(${1:1}, ${2:10})"],
+    "description": "Generate a deterministic test input"
+  },
+  "Match": {
+    "prefix": "match",
+    "body": [
+      "match ${1:value} {",
+      "    case ${2:label} {",
+      "        ${3}",
+      "    }",
+      "    else {",
+      "        ${4}",
+      "    }",
+      "}"
+    ],
+    "description": "Compare a value against constant cases"
+  },
+  "Defer": {
+    "prefix": "defer",
+    "body": ["defer {", "    ${1}", "}"],
+    "description": "Run cleanup when the current script or function body ends"
+  },
   "Expect": {
     "prefix": "expect",
     "body": ["expect ${1:state.variable(\"score\") == ${2:0}};"],
