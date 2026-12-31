@@ -1,3 +1,9 @@
+# [1.1.0-alpha.1](https://github.com/triflarejs/fx-language-features-vscode/compare/v1.0.0...v1.1.0-alpha.1) (2026-12-31)
+
+### Features
+
+* support Fx Core 2.0 language and test features ([d2df20c](https://github.com/triflarejs/fx-language-features-vscode/commit/d2df20c281e8bb3fafab3168d3b6ecc9af3a0177f4e6bf417fba4c7a1ae1f6c9))
+
 # 1.0.0 (2026-12-27)
 
 ### Bug Fixes
